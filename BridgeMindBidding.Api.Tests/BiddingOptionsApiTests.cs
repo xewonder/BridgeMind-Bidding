@@ -1,0 +1,301 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
+using BridgeBidding;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace BridgeMindBidding.Api.Tests
+{
+    /// <summary>
+    /// Wire contract for GET /bidding-options, the machine-readable half of the cross-repository
+    /// bidding vocabulary.
+    ///
+    /// The point of this endpoint is that a caller renders what the engine says rather than what
+    /// it assumes, so the tests are written to catch the two ways that can fail:
+    ///   1. the descriptor advertises an identifier the engine would refuse (a promise the
+    ///      engine cannot keep), and
+    ///   2. the descriptor claims a refusal the engine does not actually make (a gap invented in
+    ///      prose), or omits a gap the engine really has.
+    /// Both directions are checked by POSTing every advertised token back to /suggest-bid and
+    /// asserting the status the descriptor implied.  A descriptor that drifted from the engine
+    /// therefore reddens here, not in production.
+    /// </summary>
+    [TestClass]
+    public class BiddingOptionsApiTests
+    {
+        // North holds a balanced 16-count and is dealer with an empty auction, so every system has
+        // a legal opening to produce.  Same fixture ConventionConfigurationApiTests uses.
+        private const string OpeningDeal = "N:KQJ9.AQT.KJ9.T87 - - -";
+
+        // Dealer North opens 1NT and East holds 5-5 in the majors, so East is the seat to act and
+        // a convention configured for East/West has something to bite on.
+        private const string OvercallDeal = "N:- KQJ98.AQ987.5.43 - -";
+
+        private static WebApplicationFactory<global::Program> _factory = null!;
+        private static HttpClient _client = null!;
+
+        [ClassInitialize]
+        public static void StartApp(TestContext context)
+        {
+            _factory = new WebApplicationFactory<global::Program>();
+            _client = _factory.CreateClient();
+        }
+
+        [ClassCleanup]
+        public static void StopApp()
+        {
+            _client.Dispose();
+            _factory.Dispose();
+        }
+
+        [TestMethod]
+        public async Task Descriptor_AdvertisesExactlyTheRegistryVocabulary()
+        {
+            // The descriptor must be a projection of BiddingIdentifiers, not a second hand-kept
+            // list.  If a system or convention is added to the registry and not published here, a
+            // front end cannot offer it; if it is published here and absent from the registry, the
+            // engine will 400 on it.  Both are caught by comparing the two directly.
+            var d = await GetDescriptorAsync();
+
+            CollectionAssert.AreEqual(
+                BiddingIdentifiers.SelectableSystems.ToList(),
+                d.Systems.Select(s => s.Id).ToList(),
+                "the published systems are not exactly BiddingIdentifiers.SelectableSystems");
+
+            var expectedConventions = BiddingIdentifiers.Conventions
+                .Select(BiddingIdentifiers.CanonicalConvention)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            CollectionAssert.AreEqual(
+                expectedConventions,
+                d.Conventions.Select(c => c.Id).ToList(),
+                "the published conventions are not exactly the registry's distinct canonical conventions");
+        }
+
+        [TestMethod]
+        public async Task EveryAdvertisedSystemIdentifierAndAliasIsAcceptedBySuggestBid()
+        {
+            // Direction 1: nothing advertised may be refused.  An alias is a promise too, so it is
+            // posted exactly like the canonical identifier.
+            var d = await GetDescriptorAsync();
+            var tokens = d.Systems.SelectMany(s => s.Aliases.Prepend(s.Id)).ToList();
+            Assert.IsTrue(tokens.Count >= d.Systems.Count, "no system tokens were advertised");
+
+            foreach (var token in tokens)
+            {
+                var response = await PostSuggestBidAsync(Body(OpeningDeal, "None", "", bidSystemNS: token));
+                var json = await response.Content.ReadAsStringAsync();
+                Assert.AreEqual(HttpStatusCode.OK, response.StatusCode,
+                    $"GET /bidding-options advertises system '{token}' but POST /suggest-bid refused it: {json}");
+            }
+        }
+
+        [TestMethod]
+        public async Task EveryAdvertisedConventionIdentifierAndAliasIsAcceptedBySuggestBid()
+        {
+            var d = await GetDescriptorAsync();
+            var tokens = d.Conventions.SelectMany(c => c.Aliases.Prepend(c.Id)).ToList();
+            Assert.IsTrue(tokens.Count >= d.Conventions.Count, "no convention tokens were advertised");
+
+            foreach (var token in tokens)
+            {
+                var response = await PostSuggestBidAsync(Body(OvercallDeal, "None", "1NT", conventionsEW: token));
+                var json = await response.Content.ReadAsStringAsync();
+                Assert.AreEqual(HttpStatusCode.OK, response.StatusCode,
+                    $"GET /bidding-options advertises convention '{token}' but POST /suggest-bid refused it: {json}");
+            }
+        }
+
+        [TestMethod]
+        public async Task EveryRejectedTokenIsActuallyRejectedAsBadRequest()
+        {
+            // Direction 2: a published refusal must be a real refusal, on both configuration axes.
+            var d = await GetDescriptorAsync();
+            Assert.IsTrue(d.Rejected.Count > 0, "no rejected tokens were advertised");
+
+            foreach (var (token, reason) in d.Rejected)
+            {
+                Assert.IsFalse(string.IsNullOrWhiteSpace(reason),
+                    $"rejected token '{token}' was published without a reason a user could act on");
+
+                var asSystem = await PostSuggestBidAsync(Body(OpeningDeal, "None", "", bidSystemNS: token));
+                var systemJson = await asSystem.Content.ReadAsStringAsync();
+                Assert.AreEqual(HttpStatusCode.BadRequest, asSystem.StatusCode,
+                    $"'{token}' is advertised as rejected but was accepted as a bidding system: {systemJson}");
+                StringAssert.Contains(systemJson, "Unknown bidding system");
+
+                var asConvention = await PostSuggestBidAsync(Body(OvercallDeal, "None", "1NT", conventionsEW: token));
+                Assert.AreEqual(HttpStatusCode.BadRequest, asConvention.StatusCode,
+                    $"'{token}' is advertised as rejected but was accepted as a convention");
+            }
+        }
+
+        [TestMethod]
+        public async Task SaycIsAdvertisedAsRejectedAndIsNeverSelectable()
+        {
+            // SAYC is the identifier callers most often send, and the registry refuses it rather
+            // than aliasing it onto the standard structure.  The descriptor must say so, and must
+            // not sneak it in as a system id or an alias.
+            var d = await GetDescriptorAsync();
+
+            Assert.IsTrue(d.Rejected.Any(r => r.Token == "SAYC"),
+                "SAYC is refused by the engine but not advertised as rejected");
+
+            var advertised = d.Systems.SelectMany(s => s.Aliases.Prepend(s.Id))
+                .Concat(d.Conventions.SelectMany(c => c.Aliases.Prepend(c.Id)));
+            CollectionAssert.DoesNotContain(advertised.ToList(), "SAYC",
+                "SAYC is advertised as usable, which the engine contradicts with a 400");
+
+            Assert.IsTrue(d.Systems.All(s => s.Selectable),
+                "a system was published with selectable:false; a token the engine will not bid belongs " +
+                "in rejectedTokens, not in the systems list");
+        }
+
+        [TestMethod]
+        public async Task PrecisionIsAdvertisedAsPartialWithItsGapsNamed()
+        {
+            // Precision Club is selectable and really is bid, but large parts of the auction fall
+            // through to the generic competitive ladder.  The Live Coach must be able to see that
+            // from the wire, so "partial" without any named gap is treated as a failure.
+            var d = await GetDescriptorAsync();
+
+            var precision = d.Systems.Single(s => s.Id == BiddingIdentifiers.PrecisionClub);
+            Assert.AreEqual("partial", precision.Support);
+            Assert.IsTrue(precision.Selectable, "a partially supported system is still bidable and stays selectable");
+            Assert.IsTrue(precision.Gaps.Count > 0,
+                "Precision is advertised as partial but names no unsupported continuation");
+            StringAssert.Contains(string.Join(" | ", precision.Gaps), "slam exploration");
+            CollectionAssert.Contains(precision.Aliases.ToList(), BiddingIdentifiers.Precision);
+
+            var standard = d.Systems.Single(s => s.Id == BiddingIdentifiers.TwoOverOneGameForce);
+            Assert.AreEqual("full", standard.Support);
+            Assert.AreEqual(0, standard.Gaps.Count,
+                "the standard structure claims unsupported continuations it does not have");
+        }
+
+        [TestMethod]
+        public async Task CappellettiVariantsAdvertiseMutualIncompatibilityAndTheHamiltonAlias()
+        {
+            var d = await GetDescriptorAsync();
+
+            var cappelletti = d.Conventions.Single(c => c.Id == BiddingIdentifiers.Cappelletti);
+            var modified = d.Conventions.Single(c => c.Id == BiddingIdentifiers.ModifiedCappelletti);
+
+            CollectionAssert.AreEqual(new List<string> { BiddingIdentifiers.ModifiedCappelletti },
+                cappelletti.IncompatibleWith,
+                "the incompatibility published for Cappelletti is not what ConventionSet.Parse enforces");
+            CollectionAssert.AreEqual(new List<string> { BiddingIdentifiers.Cappelletti },
+                modified.IncompatibleWith,
+                "the incompatibility must be symmetric or a UI can offer a combination the engine rejects");
+
+            CollectionAssert.Contains(cappelletti.Aliases.ToList(), BiddingIdentifiers.Hamilton);
+            CollectionAssert.DoesNotContain(d.Conventions.Select(c => c.Id).ToList(), BiddingIdentifiers.Hamilton,
+                "an alias was published as a convention of its own, which would double-count the agreement");
+
+            // Both variants are partial and must name what they do not cover.
+            Assert.AreEqual("partial", cappelletti.Support);
+            Assert.AreEqual("partial", modified.Support);
+            Assert.IsTrue(cappelletti.Gaps.Count > 0 && modified.Gaps.Count > 0,
+                "a Cappelletti variant is advertised as partial but names no unsupported continuation");
+        }
+
+        [TestMethod]
+        public async Task ExplanationsAdvertiseOnlyWhatTheEngineActuallyProduces()
+        {
+            // POST /suggest-bid answers with {"bid":"..."} only.  Claiming explanations on the wire
+            // would let a coach UI render text it never received; claiming a language that does not
+            // exist in the engine would let it render Greek it cannot source.
+            var d = await GetDescriptorAsync();
+
+            CollectionAssert.AreEqual(new List<string> { "en" }, d.Languages);
+            Assert.IsFalse(d.OnSuggestBidResponse,
+                "explanations were advertised on the /suggest-bid response, which returns only 'bid'");
+        }
+
+        [TestMethod]
+        public async Task BiddingOptions_RejectsUnknownVerb()
+        {
+            var response = await _client.PostAsync("/bidding-options",
+                new StringContent("{}", Encoding.UTF8, "application/json"));
+            Assert.AreEqual(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+        }
+
+        // ── helpers ──────────────────────────────────────────────────────────────────────
+
+        private sealed class Entry
+        {
+            public string Id { get; set; } = "";
+            public List<string> Aliases { get; } = new();
+            public bool Selectable { get; set; }
+            public string Support { get; set; } = "";
+            public List<string> Gaps { get; } = new();
+            public List<string> IncompatibleWith { get; } = new();
+        }
+
+        private sealed class Descriptor
+        {
+            public List<Entry> Systems { get; } = new();
+            public List<Entry> Conventions { get; } = new();
+            public List<(string Token, string Reason)> Rejected { get; } = new();
+            public List<string> Languages { get; } = new();
+            public bool OnSuggestBidResponse { get; set; }
+        }
+
+        private static async Task<Descriptor> GetDescriptorAsync()
+        {
+            var response = await _client.GetAsync("/bidding-options");
+            var json = await response.Content.ReadAsStringAsync();
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, json);
+
+            var root = JsonDocument.Parse(json).RootElement;
+            var d = new Descriptor();
+
+            foreach (var s in root.GetProperty("systems").EnumerateArray()) d.Systems.Add(ReadEntry(s));
+            foreach (var c in root.GetProperty("conventions").EnumerateArray()) d.Conventions.Add(ReadEntry(c));
+            foreach (var r in root.GetProperty("rejectedTokens").EnumerateArray())
+                d.Rejected.Add((r.GetProperty("token").GetString()!, r.GetProperty("reason").GetString()!));
+
+            var explanations = root.GetProperty("explanations");
+            foreach (var l in explanations.GetProperty("languages").EnumerateArray())
+                d.Languages.Add(l.GetString()!);
+            d.OnSuggestBidResponse = explanations.GetProperty("onSuggestBidResponse").GetBoolean();
+
+            return d;
+        }
+
+        private static Entry ReadEntry(JsonElement element)
+        {
+            var entry = new Entry
+            {
+                Id = element.GetProperty("id").GetString()!,
+                Selectable = element.GetProperty("selectable").GetBoolean(),
+                Support = element.GetProperty("support").GetString()!,
+            };
+            foreach (var a in element.GetProperty("aliases").EnumerateArray()) entry.Aliases.Add(a.GetString()!);
+            foreach (var g in element.GetProperty("unsupportedContinuations").EnumerateArray()) entry.Gaps.Add(g.GetString()!);
+            if (element.TryGetProperty("incompatibleWith", out var incompatible))
+                foreach (var i in incompatible.EnumerateArray()) entry.IncompatibleWith.Add(i.GetString()!);
+            return entry;
+        }
+
+        private static Task<HttpResponseMessage> PostSuggestBidAsync(string body) =>
+            _client.PostAsync("/suggest-bid", new StringContent(body, Encoding.UTF8, "application/json"));
+
+        private static string Body(string deal, string vulnerable, string auction,
+                                   string? bidSystemNS = null, string? conventionsEW = null)
+        {
+            var sb = new StringBuilder("{\"deal\":\"").Append(deal)
+                .Append("\",\"vulnerable\":\"").Append(vulnerable)
+                .Append("\",\"auction\":\"").Append(auction).Append('"');
+            if (bidSystemNS != null) sb.Append(",\"bidSystemNS\":\"").Append(bidSystemNS).Append('"');
+            if (conventionsEW != null) sb.Append(",\"conventionsEW\":\"").Append(conventionsEW).Append('"');
+            return sb.Append('}').ToString();
+        }
+    }
+}

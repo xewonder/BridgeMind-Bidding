@@ -17,6 +17,13 @@ var app = builder.Build();
 
 app.MapGet("/health", () => Results.Json(new HealthResponse("ok")));
 
+// Machine-readable vocabulary for callers (Greta's system picker, the Live Coach).  Every
+// value is derived from BridgeBidding.BiddingIdentifiers - the same registry POST /suggest-bid
+// validates against - so a front end that renders this list cannot advertise an identifier the
+// engine would refuse, nor hide a gap the engine falls through.  Read-only and additive: it
+// changes nothing about how /suggest-bid behaves.
+app.MapGet("/bidding-options", () => Results.Json(BiddingOptionsResponse.Build()));
+
 app.MapPost("/suggest-bid", async (HttpRequest request) =>
 {
     SuggestBidRequest? payload;

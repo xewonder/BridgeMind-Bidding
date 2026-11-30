@@ -177,11 +177,46 @@ const PLANTS = [
   },
   {
     name: 'SAYC silently accepted as an alias for the standard system',
-    guards: 'Config_SystemRegistryRejectsSystemsThisBuildCannotBid and the API Unsupported-bidding-system case',
+    guards: 'Config_SystemRegistryRejectsSystemsThisBuildCannotBid, the API Unsupported-bidding-system case, and the published rejected-token list',
     file: 'BridgeBidder/BiddingConfiguration.cs',
     find: 'if (Matches(trimmed, TwoOverOneGameForce)) return TwoOverOneGameForce;',
     repl: 'if (Matches(trimmed, TwoOverOneGameForce) || Matches(trimmed, "SAYC")) return TwoOverOneGameForce;',
-    filter: 'FullyQualifiedName~Config_SystemRegistryRejects|FullyQualifiedName~InvalidInput_ReturnsBadRequest',
+    filter: 'FullyQualifiedName~Config_SystemRegistryRejects|FullyQualifiedName~InvalidInput_ReturnsBadRequest|FullyQualifiedName~EveryRejectedTokenIsActuallyRejectedAsBadRequest',
+  },
+  // ── GET /bidding-options: the descriptor must not be able to drift from the engine ──────
+  // These four plant the two failures the endpoint exists to prevent: advertising an identifier
+  // the engine refuses (a promise it cannot keep) and hiding a gap the engine really has.
+  {
+    name: 'Precision Club advertised as fully supported',
+    guards: 'PrecisionIsAdvertisedAsPartialWithItsGapsNamed',
+    file: 'BridgeBidder/BiddingConfiguration.cs',
+    find: 'canonicalSystemId == PrecisionClub ? BiddingSupport.Partial : BiddingSupport.Full;',
+    repl: 'canonicalSystemId == PrecisionClub ? BiddingSupport.Full : BiddingSupport.Full;',
+    filter: 'FullyQualifiedName~PrecisionIsAdvertisedAsPartialWithItsGapsNamed',
+  },
+  {
+    name: 'descriptor publishes a system alias the engine rejects',
+    guards: 'EveryAdvertisedSystemIdentifierAndAliasIsAcceptedBySuggestBid',
+    file: 'BridgeBidder/BiddingConfiguration.cs',
+    find: 'if (canonicalSystemId == PrecisionClub) return new[] { Precision };',
+    repl: 'if (canonicalSystemId == PrecisionClub) return new[] { "PrecisionClubbing" };',
+    filter: 'FullyQualifiedName~EveryAdvertisedSystemIdentifierAndAliasIsAcceptedBySuggestBid',
+  },
+  {
+    name: 'convention incompatibility published asymmetrically',
+    guards: 'CappellettiVariantsAdvertiseMutualIncompatibilityAndTheHamiltonAlias',
+    file: 'BridgeBidder/BiddingConfiguration.cs',
+    find: '.Where(p => Matches(p.A, canonicalConventionId))',
+    repl: '.Where(p => false && Matches(p.A, canonicalConventionId))',
+    filter: 'FullyQualifiedName~CappellettiVariantsAdvertiseMutualIncompatibilityAndTheHamiltonAlias',
+  },
+  {
+    name: 'descriptor publishes SAYC as a selectable system',
+    guards: 'SaycIsAdvertisedAsRejectedAndIsNeverSelectable and EveryAdvertisedSystemIdentifierAndAliasIsAcceptedBySuggestBid',
+    file: 'BridgeMindBidding.Api/Models.cs',
+    find: 'BiddingIdentifiers.SelectableSystems\n            .Select(id => new SystemDescriptor(',
+    repl: 'BiddingIdentifiers.SelectableSystems.Concat(new[] { "SAYC" })\n            .Select(id => new SystemDescriptor(',
+    filter: 'FullyQualifiedName~SaycIsAdvertisedAsRejectedAndIsNeverSelectable|FullyQualifiedName~EveryAdvertisedSystemIdentifierAndAliasIsAcceptedBySuggestBid',
   },
 ];
 

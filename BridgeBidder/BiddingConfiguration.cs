@@ -125,8 +125,136 @@ namespace BridgeBidding
             return null;
         }
 
+        /// <summary>
+        /// Tokens a caller is known to send that this build deliberately refuses, with the reason.
+        /// Published by GET /bidding-options so a front end can grey one out with an explanation
+        /// instead of discovering the 400 at bid time.  Every entry here really is refused by
+        /// <see cref="CanonicalSystem"/>; BiddingOptionsApiTests posts each one and asserts the
+        /// 400, so this list cannot advertise a refusal the engine does not make.
+        /// </summary>
+        public static readonly (string Token, string Reason)[] RejectedTokens =
+        {
+            ("SAYC",
+             "This library implements one standard structure, TwoOverOneGameForce, and does not claim " +
+             "that structure is SAYC. Send TwoOverOneGameForce."),
+            (LCBasic,
+             "A legacy PBN BidSystemNS/BidSystemEW tag value only. It is understood when a game is " +
+             "parsed from PBN, but it is not a valid bidSystemNS/bidSystemEW request field. Send " +
+             "TwoOverOneGameForce."),
+        };
+
+        /// <summary>How much of an agreement this build actually bids.</summary>
+        public static BiddingSupport SupportForSystem(string canonicalSystemId) =>
+            canonicalSystemId == PrecisionClub ? BiddingSupport.Partial : BiddingSupport.Full;
+
+        /// <summary>
+        /// Both Cappelletti variants are Partial: the overcall and its advances are implemented,
+        /// and the positions named in <see cref="UnsupportedContinuationsForConvention"/> fall
+        /// through to the generic competitive ladder.
+        /// </summary>
+        public static BiddingSupport SupportForConvention(string canonicalConventionId) =>
+            BiddingSupport.Partial;
+
+        /// <summary>Aliases that collapse onto a canonical system identifier.</summary>
+        public static string[] AliasesForSystem(string canonicalSystemId)
+        {
+            if (canonicalSystemId == PrecisionClub) return new[] { Precision };
+            return Array.Empty<string>();
+        }
+
+        /// <summary>Aliases that collapse onto a canonical convention identifier.</summary>
+        public static string[] AliasesForConvention(string canonicalConventionId)
+        {
+            if (canonicalConventionId == Cappelletti) return new[] { Hamilton };
+            return Array.Empty<string>();
+        }
+
+        /// <summary>
+        /// The conventions that cannot be active at the same time as <paramref name="canonicalConventionId"/>,
+        /// derived from <see cref="IncompatiblePairs"/> so this can never drift from the rule
+        /// <see cref="ConventionSet.Parse"/> actually enforces.
+        /// </summary>
+        public static string[] IncompatibleWith(string canonicalConventionId) =>
+            IncompatiblePairs
+                .Where(p => Matches(p.A, canonicalConventionId))
+                .Select(p => p.B)
+                .Concat(IncompatiblePairs
+                    .Where(p => Matches(p.B, canonicalConventionId))
+                    .Select(p => p.A))
+                .ToArray();
+
+        /// <summary>
+        /// The positions a partially supported SYSTEM does not bid, named as the implementing
+        /// class names them.  Every entry is a real fall-through to
+        /// <c>StrongClub.UnsupportedContinuation</c>: those positions still return a legal call,
+        /// but the call is the generic competitive ladder and must not be described to a user as
+        /// part of the agreement.  Kept here rather than only in the XML docs so that the coach
+        /// UI reads the same list the engine is tested against.
+        /// </summary>
+        public static string[] UnsupportedContinuationsForSystem(string canonicalSystemId)
+        {
+            if (canonicalSystemId == PrecisionClub)
+            {
+                return new[]
+                {
+                    "slam exploration after the strong artificial 1C (no control bids, no key-card asks, no ask-bid structure)",
+                    "the 2C/2D waiting or three-suited positive responses used by some Precision variants",
+                    "any rebid by responder after opener's rebid over the 1D negative",
+                    "opener's rebid at the three level other than 3NT (no jump shifts, no splinters)",
+                    "responses to the limited openings (1D, 1H, 1S, 1NT, 2C, 2D) and to the weak openings",
+                    "any auction after the opponents intervene over a limited opening",
+                    "a redouble by responder, and any meaning for the opponents' double of 1C beyond the negative-double interference structure",
+                };
+            }
+            return Array.Empty<string>();
+        }
+
+        /// <summary>
+        /// The positions a partially supported CONVENTION does not bid.  Same rule as
+        /// <see cref="UnsupportedContinuationsForSystem"/>: a legal call is still produced, but
+        /// it is not part of the convention.
+        /// </summary>
+        public static string[] UnsupportedContinuationsForConvention(string canonicalConventionId)
+        {
+            if (canonicalConventionId == Cappelletti || canonicalConventionId == ModifiedCappelletti)
+                return CappellettiGaps;
+            return Array.Empty<string>();
+        }
+
+        // Shared by both variants because they differ only in which denomination carries which
+        // hand type; the trigger position and the unsupported positions are the same for both.
+        private static readonly string[] CappellettiGaps =
+        {
+            "a passed hand: the trigger requires the seat's first non-pass call, so a hand that opened with Pass falls through to the natural overcall ladder",
+            "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger",
+            "any opponent interference over our Cappelletti bid other than a Pass",
+            "Lebensohl-style distinctions, a 3-level ask after the both-majors bid, slam exploration after a Cappelletti overcall, and a run-out by a strong advancer",
+            "Cappelletti over a 1NT opening that has been doubled or redoubled",
+        };
+
         private static bool Matches(string value, string identifier) =>
             string.Equals(value, identifier, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// How much of an agreement a build actually bids.  Published verbatim by GET
+    /// /bidding-options so a front end cannot describe a treatment the engine does not
+    /// implement.  <see cref="Partial"/> does NOT mean unselectable: a partially supported
+    /// agreement still returns a legal call in every position, but the calls outside the
+    /// supported set are the generic competitive ladder and must not be presented as part of
+    /// the agreement.  See <c>BiddingIdentifiers.UnsupportedContinuationsFor*</c> for the
+    /// named gaps.
+    /// </summary>
+    public enum BiddingSupport
+    {
+        /// <summary>Every position this agreement can appear in is bid by the agreement.</summary>
+        Full,
+
+        /// <summary>
+        /// The core positions are bid by the agreement; the rest fall through to the generic
+        /// competitive ladder and are listed by name.
+        /// </summary>
+        Partial
     }
 
     /// <summary>
