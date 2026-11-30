@@ -35,22 +35,6 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const KEEP_LOG = process.argv.includes('--keep-log');
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
-// ── Refuse to run against a dirty tree ───────────────────────────────────────
-// Tracked files only (-uno): every plant target is tracked, and an untracked new file is not
-// something this script can overwrite or `git checkout -- .` would destroy.  A modified tracked
-// file is exactly the case that must block the run.
-const status = spawnSync('git', ['status', '--porcelain', '-uno'], { cwd: ROOT, encoding: 'utf8' });
-if (status.status !== 0) {
-  console.error('could not run git status; aborting');
-  process.exit(2);
-}
-if (status.stdout.trim().length > 0) {
-  console.error('REFUSING TO RUN: the working tree has uncommitted changes and this script');
-  console.error('rewrites tracked sources in place. Commit or stash first.');
-  console.error(status.stdout);
-  process.exit(2);
-}
-
 // ── Plant table ──────────────────────────────────────────────────────────────
 // `find` must occur exactly once in the file (or set `all: true` to replace every occurrence).
 // Anchors are matched after normalising CRLF to LF, so they work on files in either ending.
@@ -218,7 +202,168 @@ const PLANTS = [
     repl: 'BiddingIdentifiers.SelectableSystems.Concat(new[] { "SAYC" })\n            .Select(id => new SystemDescriptor(',
     filter: 'FullyQualifiedName~SaycIsAdvertisedAsRejectedAndIsNeverSelectable|FullyQualifiedName~EveryAdvertisedSystemIdentifierAndAliasIsAcceptedBySuggestBid',
   },
+
+  // ── Precision responses to the limited openings, and the opener's rebid after them ──────
+  // These are the arms for the half of Precision that used to fall through to the generic
+  // competitive ladder.  Each one breaks a DIFFERENT decision: the wiring, the two named gaps,
+  // the strength thresholds, the fit requirement, and the guarantee that a force is answered.
+  {
+    name: 'Precision limited openings lose their response structure',
+    guards: 'Response_OverOneDiamond and the rest of the response tables',
+    file: 'BridgeBidder/Precision/PrecisionOpen.cs',
+    find: 'PartnerBids(PrecisionRespond.Response),',
+    repl: 'PartnerBids(StrongClub.UnsupportedContinuation),',
+    all: true,
+    filter: 'FullyQualifiedName~Response_OverOneDiamond|FullyQualifiedName~Response_OverALimitedMajor',
+  },
+  {
+    name: 'interference over a limited opening silently uses the uncontested rungs',
+    guards: 'Gap_UnsupportedPositionsAreReportedByNameNotSilentlyAnswered',
+    file: 'BridgeBidder/Precision/PrecisionRespond.cs',
+    find: 'if (Interfered(ps)) return StrongClub.UnsupportedContinuation(ps, GapInterference);',
+    repl: '// planted: interference guard removed',
+    filter: 'FullyQualifiedName~Gap_UnsupportedPositionsAreReportedByName',
+  },
+  {
+    name: 'the narrow 1NT opening is answered by a structure it does not have',
+    guards: 'Gap_UnsupportedPositionsAreReportedByNameNotSilentlyAnswered',
+    file: 'BridgeBidder/Precision/PrecisionRespond.cs',
+    find: 'if (opening.Strain == Strain.NoTrump)',
+    repl: 'if (false)',
+    filter: 'FullyQualifiedName~Gap_UnsupportedPositionsAreReportedByName',
+  },
+  {
+    name: 'the game-forcing diamond raise loses its game force',
+    guards: 'Rebid_AForcingResponseIsNeverPassed',
+    file: 'BridgeBidder/Precision/PrecisionRespond.cs',
+    find: 'Properties(Bid._3D, PrecisionRebid.AfterForcingResponse, forcingToGame: true,',
+    repl: 'Properties(Bid._3D, PrecisionRebid.AfterForcingResponse,',
+    filter: 'FullyQualifiedName~Rebid_AForcingResponseIsNeverPassed',
+  },
+  {
+    name: 'Precision invitations use the standard 13-15 threshold instead of 11-12',
+    guards: 'Response_OverALimitedMajor',
+    file: 'BridgeBidder/Precision/PrecisionRespond.cs',
+    find: 'internal static readonly (int Min, int Max) Invite = (11, 12);',
+    repl: 'internal static readonly (int Min, int Max) Invite = (13, 15);',
+    filter: 'FullyQualifiedName~Response_OverALimitedMajor|FullyQualifiedName~Response_RaiseBandsAreContiguous',
+  },
+  {
+    name: 'the 3NT response to the Precision 2C re-acquires a shape requirement',
+    guards: 'Response_OverTheLimitedTwoLevelOpenings',
+    file: 'BridgeBidder/Precision/PrecisionRespond.cs',
+    find: 'Shows(Bid._3NT, OppsStopped, HighCardPoints(ClubNotrumpGame)),',
+    repl: 'Shows(Bid._3NT, NoFiveCardSuit, OppsStopped, HighCardPoints(ClubNotrumpGame)),',
+    filter: 'FullyQualifiedName~Response_OverTheLimitedTwoLevelOpenings',
+  },
+  {
+    name: 'a weak two re-describes its suit on six cards instead of seven',
+    guards: 'Rebid_AWeakOpenerAnswersAForcingBidBelowItsOwnPreempt',
+    file: 'BridgeBidder/Precision/PrecisionRebid.cs',
+    find: 'var required = maximum == WeakMaximum ? 7 : 6;',
+    repl: 'var required = 6;',
+    filter: 'FullyQualifiedName~Rebid_AWeakOpenerAnswersAForcingBidBelowItsOwnPreempt',
+  },
+  {
+    name: 'a minimum raises partner\'s minor on three small cards',
+    guards: 'Rebid_AfterAForcingResponse (three small cards is not a minor-suit raise)',
+    file: 'BridgeBidder/Precision/PrecisionRebid.cs',
+    find: 'var fit = agreed.IsMajor() ? 8 : 9;',
+    repl: 'var fit = 8;',
+    filter: 'FullyQualifiedName~Rebid_AfterAForcingResponse',
+  },
+  {
+    name: 'the unconditional notrump rung is removed, so a force can be passed',
+    guards: 'Rebid_AForcingResponseIsNeverPassed and Rebid_AfterAForcingResponse',
+    file: 'BridgeBidder/Precision/PrecisionRebid.cs',
+    find: 'features.Add(Shows(notrump, Balanced, OppsStopped));\n                features.Add(Shows(notrump));',
+    repl: 'features.Add(Shows(notrump, Balanced, OppsStopped));',
+    filter: 'FullyQualifiedName~Rebid_AForcingResponseIsNeverPassed|FullyQualifiedName~Rebid_AfterAForcingResponse',
+  },
+  {
+    name: 'a maximum no longer accepts partner\'s invitation',
+    guards: 'Rebid_AfterANonForcingResponse and Rebid_AcceptingAnInvitationIsAMaximumDecisionNotAMinimumOne',
+    file: 'BridgeBidder/Precision/PrecisionRebid.cs',
+    find: 'if (partnerBid.Level >= 3)',
+    repl: 'if (false)',
+    filter: 'FullyQualifiedName~Rebid_AfterANonForcingResponse|FullyQualifiedName~Rebid_AcceptingAnInvitation',
+  },
+  {
+    name: 'the gap annotation is dropped, so a fall-through looks like an agreement',
+    guards: 'Gap_UnsupportedPositionsAreReportedByNameNotSilentlyAnswered',
+    file: 'BridgeBidder/Precision/StrongClub.cs',
+    find: 'var name = gapName ?? UserText.PrecisionUnsupported;\n            features.Add(Convention($"{UserText.PrecisionUnsupported}: {name}"));',
+    repl: '// planted: the gap is no longer named on the call',
+    filter: 'FullyQualifiedName~Gap_UnsupportedPositionsAreReportedByName',
+  },
+  {
+    name: 'the published Precision gap list is decoupled from the engine',
+    guards: 'Gap_EveryPublishedGapNameIsActuallyProducedBySomePosition and PrecisionGapsPublishedAreExactlyTheGapsTheEngineReports',
+    file: 'BridgeBidder/BiddingConfiguration.cs',
+    find: 'return global::BridgeBidding.PrecisionClub.ReportedGaps.ToArray();',
+    repl: 'return new[] { global::BridgeBidding.PrecisionClub.GapSlamAfterStrongClub };',
+    filter: 'FullyQualifiedName~Gap_EveryPublishedGapName|FullyQualifiedName~PrecisionGapsPublishedAreExactlyTheGapsTheEngineReports',
+  },
+
+  // ── Cappelletti: partner-suit identification and the relay force ────────────────────────
+  {
+    name: 'the advancer passing the both-majors bid promises the wrong denomination',
+    guards: 'Advance_PassingTheBothMajorsBidPublishesTheDenominationActuallyBid and AdvanceAfterBothMajorsBid',
+    file: 'BridgeBidder/Conventions/Cappelletti.cs',
+    find: 'var denomination = majors.Suit.Value;',
+    repl: 'var denomination = Suit.Hearts;',
+    filter: 'FullyQualifiedName~Advance_PassingTheBothMajorsBidPublishes|FullyQualifiedName~AdvanceAfterBothMajorsBid',
+  },
+  {
+    name: 'the Cappelletti relay is no longer declared forcing',
+    guards: 'Advance_RelayIsDeclaredForcingForOneRoundUnderBothVariants',
+    file: 'BridgeBidder/Conventions/Cappelletti.cs',
+    find: 'features.Add(Properties(ask, NameOneSuitedSuit, forcing1Round: true,',
+    repl: 'features.Add(Properties(ask, NameOneSuitedSuit,',
+    filter: 'FullyQualifiedName~Advance_RelayIsDeclaredForcingForOneRoundUnderBothVariants',
+  },
 ];
+
+// ── Refuse to run against a dirty tree ───────────────────────────────────────
+// Tracked files only (-uno): every plant target is tracked, and an untracked new file is not
+// something this script can overwrite or `git checkout -- .` would destroy.  A modified tracked
+// file is exactly the case that must block the run.
+//
+// Placed here, below the plant table and above the anchor check, so that --check-only can be
+// run against an uncommitted target file: validating a new plant's anchor is a read-only
+// operation and must not be blocked by the guard that exists to protect the in-place rewrites.
+const status = spawnSync('git', ['status', '--porcelain', '-uno'], { cwd: ROOT, encoding: 'utf8' });
+if (status.status !== 0) {
+  console.error('could not run git status; aborting');
+  process.exit(2);
+}
+if (!process.argv.includes('--check-only') && status.stdout.trim().length > 0) {
+  console.error('REFUSING TO RUN: the working tree has uncommitted changes and this script');
+  console.error('rewrites tracked sources in place. Commit or stash first.');
+  console.error(status.stdout);
+  process.exit(2);
+}
+
+// ── Anchor check only (--check-only) ─────────────────────────────────────────
+// Reports whether every plant's `find` string resolves in its target file, WITHOUT touching
+// anything and without running a single test.  Placed after the dirty-tree guard but before the
+// run loop, so a plant can be validated against an uncommitted target file: adding a plant is
+// exactly the moment an anchor is most likely to be wrong, and a wrong anchor only shows up as
+// ANCHOR-PROBLEM after a full test run has already been paid for.
+if (process.argv.includes('--check-only')) {
+  let problems = 0;
+  for (const plant of PLANTS) {
+    const raw = readFileSync(resolve(ROOT, plant.file), 'utf8').replace(/\r\n/g, '\n');
+    const n = raw.split(plant.find).length - 1;
+    const ok = plant.all ? n >= 1 : n === 1;
+    if (!ok) problems++;
+    console.log(`${ok ? 'ok  ' : 'BAD '} ${String(n).padStart(2)}x  ${plant.file}  ${plant.name}`);
+  }
+  console.log(problems === 0
+    ? `all ${PLANTS.length} plant anchors resolve`
+    : `${problems} of ${PLANTS.length} plant anchors DO NOT resolve`);
+  process.exit(problems === 0 ? 0 : 1);
+}
 
 // ── Run ──────────────────────────────────────────────────────────────────────
 const results = [];
