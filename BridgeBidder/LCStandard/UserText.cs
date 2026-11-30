@@ -41,6 +41,13 @@ namespace BridgeBidding
         public static string PrecisionPositive = "Precision positive response";
         public static string PrecisionPositiveNotrumpAlert =
             "Precision: positive, 8+ HCP, no five-card suit";
+        // Convention names for the limited-opening structure.  They deliberately say "limited":
+        // a reader who sees "Precision response" alone could assume the strong-club meanings.
+        public static string PrecisionResponse = "Precision response to a limited opening";
+        public static string PrecisionRebid = "Precision opener rebid after a limited opening";
+        // Marks a call the engine produced WITHOUT a Precision agreement behind it, so the
+        // position is reported as unsupported instead of being described as part of the system.
+        public static string PrecisionUnsupported = "Unsupported Precision continuation";
         public static string OneNoTrumpRange = "15 to 17";
         public static string TransferToHearts = $"Transfer to {Suit.Hearts.ToSymbol()}";
         public static string TransferToSpades = $"Transfer to {Suit.Spades.ToSymbol()}";

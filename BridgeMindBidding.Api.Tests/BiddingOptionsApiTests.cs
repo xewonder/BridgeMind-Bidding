@@ -180,6 +180,33 @@ namespace BridgeMindBidding.Api.Tests
         }
 
         [TestMethod]
+        public async Task PrecisionGapsOnTheWireAreExactlyTheGapsTheEngineReports()
+        {
+            // The wire list must be the engine's own list, not a hand-kept copy of it.  Every
+            // entry the descriptor publishes has to be a name StrongClub.UnsupportedContinuation
+            // can actually attach to a call, and every name the engine can attach has to be
+            // published - otherwise a coach UI either invents a gap or hides a real one.
+            var d = await GetDescriptorAsync();
+            var precision = d.Systems.Single(s => s.Id == BiddingIdentifiers.PrecisionClub);
+
+            CollectionAssert.AreEquivalent(
+                BridgeBidding.PrecisionClub.ReportedGaps.ToList(),
+                precision.Gaps,
+                "the published Precision gap list is not the list the engine reports at bid time");
+
+            // The gaps that were IMPLEMENTED must no longer be advertised.  Naming a gap the
+            // engine now bids is the same drift in the other direction: a UI would grey out a
+            // position the engine actually answers.
+            var joined = string.Join(" | ", precision.Gaps);
+            StringAssert.DoesNotMatch(joined,
+                new System.Text.RegularExpressions.Regex(
+                    @"responses to the limited openings", System.Text.RegularExpressions.RegexOptions.IgnoreCase),
+                "responses to the limited openings are implemented but still advertised as a gap");
+            Assert.IsFalse(precision.Gaps.Any(g => g.Contains("1D, 1H, 1S") || g.Contains("(1D, 1H, 1S")),
+                "the old combined limited-opening gap entry survived");
+        }
+
+        [TestMethod]
         public async Task CappellettiVariantsAdvertiseMutualIncompatibilityAndTheHamiltonAlias()
         {
             var d = await GetDescriptorAsync();

@@ -95,10 +95,12 @@ namespace BridgeBidding
         {
             return new CallFeature[]
             {
-                PartnerBids(Bid._1H, StrongClub.NotApplicable),
-                PartnerBids(Bid._1S, StrongClub.NotApplicable),
-                PartnerBids(Bid._1D, StrongClub.NotApplicable),
-                PartnerBids(Bid._2C, StrongClub.NotApplicable),
+                // ONE group-level continuation for every limited opening.  Responder's call is
+                // chosen by PrecisionRespond.Response, which reads the opening bid itself, so a
+                // per-call factory here would only be a second dispatch table able to drift from
+                // the first.  This replaces four PartnerBids(..., StrongClub.NotApplicable)
+                // markers whose entire job was to say "no Precision response exists".
+                PartnerBids(PrecisionRespond.Response),
 
                 // Five-card majors, longer suit first and spades on equal length.
                 Shows(Bid._1H, HighCardPoints(Limited), Shape(Suit.Hearts, 5, 13), LongerThan(Suit.Spades)),
@@ -128,7 +130,10 @@ namespace BridgeBidding
         {
             var bids = new List<CallFeature>
             {
-                PartnerBids(StrongClub.NotApplicable),
+                // Same single dispatch as the limited openings: PrecisionRespond.Response reads
+                // the opening bid and picks the weak-opening structure for a two-level major or
+                // a three-level preempt.
+                PartnerBids(PrecisionRespond.Response),
 
                 Shows(Bid._2H, HighCardPoints(Weak), Shape(Suit.Hearts, 6, 13), Shape(Suit.Spades, 0, 4)),
                 Shows(Bid._2S, HighCardPoints(Weak), Shape(Suit.Spades, 6, 13), Shape(Suit.Hearts, 0, 4)),

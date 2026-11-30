@@ -614,12 +614,28 @@ namespace TestBridgeBidder
         }
 
         [TestMethod]
-        public void Regression_SupportsContinuationsFallThroughRatherThanThrow()
+        public void Regression_NamedGapsStillReturnALegalCall()
         {
-            // Documented gaps must still produce a legal call.  Responses to a Precision
-            // limited opening are NOT Precision agreements - they use the generic competitive
-            // ladder - but they must not crash or refuse to bid.
-            foreach (var auction in new[] { "1D Pass", "1H Pass", "2C Pass", "2D Pass", "2H Pass" })
+            // Documented gaps must still produce a legal call rather than throw or refuse to
+            // bid.
+            //
+            // PREMISE UPDATED, disclosed: this arm used to list the responses to the Precision
+            // limited openings ("1D Pass", "1H Pass", "2C Pass", "2D Pass", "2H Pass") as gaps
+            // falling through to the generic competitive ladder.  Those positions are
+            // IMPLEMENTED now - see PrecisionRespond and PrecisionRespondTests - so leaving them
+            // here would assert a gap that no longer exists and would keep passing whether or
+            // not the new structure worked.  What is still a named gap: the narrow 1NT
+            // opening's response structure, any auction after the opponents intervene over a
+            // limited opening, responder's second and later calls, and slam exploration.
+            foreach (var auction in new[]
+                     {
+                         "1NT Pass",                     // narrow 1NT: no response structure
+                         "1D 2S",                        // intervention over a limited opening
+                         "1H X",                         // a double is intervention too
+                         "1C Pass 1D Pass 1H Pass",      // responder's second call
+                         "1D Pass 1S Pass 2S Pass",      // responder's rebid over a limited opening
+                         "2H Pass 2S Pass 3H Pass",      // responder's second call over a preempt
+                     })
             {
                 var bid = BridgeBidder.SuggestBid(Deal(3, Pos10H5), "None", auction, Prec, Prec);
                 Assert.IsFalse(string.IsNullOrWhiteSpace(bid), $"no call for '{auction}'");

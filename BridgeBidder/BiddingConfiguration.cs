@@ -195,16 +195,12 @@ namespace BridgeBidding
         {
             if (canonicalSystemId == PrecisionClub)
             {
-                return new[]
-                {
-                    "slam exploration after the strong artificial 1C (no control bids, no key-card asks, no ask-bid structure)",
-                    "the 2C/2D waiting or three-suited positive responses used by some Precision variants",
-                    "any rebid by responder after opener's rebid over the 1D negative",
-                    "opener's rebid at the three level other than 3NT (no jump shifts, no splinters)",
-                    "responses to the limited openings (1D, 1H, 1S, 1NT, 2C, 2D) and to the weak openings",
-                    "any auction after the opponents intervene over a limited opening",
-                    "a redouble by responder, and any meaning for the opponents' double of 1C beyond the negative-double interference structure",
-                };
+                // The engine's OWN list, not a hand-kept copy of it.
+                // PrecisionClub.ReportedGaps is the set of names the fall-through can actually
+                // attach to a call, so this descriptor cannot advertise a gap the engine never
+                // reports, or hide one it does.  PrecisionRespondTests and BiddingOptionsApiTests
+                // both assert the two agree.
+                return global::BridgeBidding.PrecisionClub.ReportedGaps.ToArray();
             }
             return Array.Empty<string>();
         }

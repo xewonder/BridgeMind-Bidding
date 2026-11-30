@@ -17,6 +17,11 @@ namespace BridgeBidding
     ///   notrump bands, and the negative double under interference.
     /// - Opener's rebid after the negative response.
     /// - Opener's minimal game-level rebid after a positive response.
+    /// - Responses to the limited openings 1D/1H/1S/2C/2D and to the weak twos and preempts,
+    ///   in <see cref="PrecisionRespond"/>, together with opener's rebid after them in
+    ///   <see cref="PrecisionRebid"/>.  These carry Precision's OWN thresholds - an invitation
+    ///   starts at 11 rather than 13 because the opener is capped at 15 - which is the whole
+    ///   reason they cannot be left to the standard ladder.
     ///
     /// ══ WHAT IS DELIBERATELY SHARED ══════════════════════════════════════════
     /// Overcalling an opponent's opening bid uses the same structure as the standard system
@@ -28,14 +33,56 @@ namespace BridgeBidding
     ///
     /// ══ WHAT IS NOT SUPPORTED, AND WHAT HAPPENS INSTEAD ══════════════════════
     /// Every other position falls through to <see cref="StrongClub.UnsupportedContinuation"/>,
-    /// which is the generic competitive ladder.  That includes: responses to the limited and
-    /// weak Precision openings, responder's second and later calls, slam exploration after
-    /// 1C, and any auction after the opponents intervene over a limited opening.  Those
-    /// positions still produce a legal call, but the call is NOT a Precision agreement and
-    /// must not be described to the user as one.
+    /// which is the generic competitive ladder.  That includes: responses to the narrow 1NT
+    /// opening, responder's second and later calls, opener's rebid at the three level other
+    /// than 3NT, slam exploration after 1C, and any auction after the opponents intervene over
+    /// a limited opening.  Those positions still produce a legal call, but the call is NOT a
+    /// Precision agreement and must not be described to the user as one - which is why the
+    /// fall-through annotates every call it produces with the NAME of the gap it fell into,
+    /// readable through <see cref="GapNameOf"/>.
     /// </summary>
     public class PrecisionClub : Bidder, IBiddingSystem
     {
+        // ── The names of this variant's gaps ───────────────────────────────────
+        // Constants, not literals, and the SAME objects the registry publishes through
+        // BiddingIdentifiers.UnsupportedContinuationsForSystem.  A gap the engine reports but
+        // the descriptor does not name - or the reverse - is exactly the drift the published
+        // list exists to prevent, so both sides read one definition.
+        public const string GapSlamAfterStrongClub =
+            "slam exploration after the strong artificial 1C (no control bids, no key-card asks, no ask-bid structure)";
+        public const string GapWaitingPositives =
+            "the 2C/2D waiting or three-suited positive responses used by some Precision variants";
+        public const string GapOpenerThreeLevelRebid =
+            "opener's rebid at the three level other than 3NT (no jump shifts, no splinters)";
+        public const string GapResponderSecondCallAfterStrongClub =
+            "responder's second and later calls after opener's rebid over the 1C negative";
+        public const string GapResponderSecondCallAfterLimited =
+            "responder's second and later calls after a limited or weak Precision opening";
+        public const string GapOpenerThirdCallAfterLimited =
+            "opener's third and later calls after a limited or weak Precision opening";
+        public const string GapRedoubleAndDoubleOfOneClub =
+            "a redouble by responder, and any meaning for the opponents' double of 1C beyond the negative-double interference structure";
+        public const string GapUndefined =
+            "a position this Precision variant does not define";
+
+        /// <summary>
+        /// Every gap name this class can report, in one place, so a test can require the
+        /// published list to cover all of them and nothing else.
+        /// </summary>
+        public static readonly string[] ReportedGaps =
+        {
+            PrecisionRespond.GapNarrowNotrump,
+            PrecisionRespond.GapInterference,
+            GapSlamAfterStrongClub,
+            GapWaitingPositives,
+            GapOpenerThreeLevelRebid,
+            GapResponderSecondCallAfterStrongClub,
+            GapResponderSecondCallAfterLimited,
+            GapOpenerThirdCallAfterLimited,
+            GapRedoubleAndDoubleOfOneClub,
+            GapUndefined,
+        };
+
         public PositionCalls GetPositionCalls(PositionState ps)
         {
             // Defence to an opponent's opening is shared with the standard system.
@@ -63,8 +110,52 @@ namespace BridgeBidding
                 return StrongClub.RebidAfterNegative(ps);
             }
 
-            // Everything else: a documented gap, not a Precision agreement.
-            return StrongClub.UnsupportedContinuation(ps);
+            // Everything else: a documented gap, not a Precision agreement.  The name travels
+            // with the call so a consumer can report the gap instead of presenting the answer
+            // as part of the system.
+            return StrongClub.UnsupportedContinuation(ps, DescribeUnsupportedPosition(ps));
+        }
+
+        /// <summary>
+        /// Names the gap this fall-through position falls into, in the same words the published
+        /// gap list uses.  Deliberately coarse: the decision to fall through has already been
+        /// made, so this only has to say WHICH published gap it is, and it must never claim a
+        /// position is supported.
+        /// </summary>
+        private static string DescribeUnsupportedPosition(PositionState ps)
+        {
+            if (IsStrongClubOpening(ps))
+            {
+                return ps.Role == PositionRole.Responder
+                    ? GapResponderSecondCallAfterStrongClub
+                    : GapOpenerThreeLevelRebid;
+            }
+            if (ps.Role == PositionRole.Responder) return GapResponderSecondCallAfterLimited;
+            if (ps.Role == PositionRole.Opener) return GapOpenerThirdCallAfterLimited;
+            return GapUndefined;
+        }
+
+        /// <summary>
+        /// The named gap a suggested call falls into, or <c>null</c> when the call IS a
+        /// Precision agreement.  Read from the annotation that
+        /// <see cref="StrongClub.UnsupportedContinuation"/> attaches, so it cannot drift from
+        /// the dispatch that produced the call - there is no second table of positions here.
+        ///
+        /// This is the answer to "an unsupported continuation must be reported as unsupported
+        /// rather than quietly answered with a different system's call": the engine still has
+        /// to return a legal bid, but a caller that asks can always tell which of the two it
+        /// got.
+        /// </summary>
+        public static string GapNameOf(CallDetails details)
+        {
+            if (details == null) return null;
+            foreach (var annotation in details.Annotations)
+            {
+                if (annotation.Type != CallAnnotation.AnnotationType.Convention) continue;
+                if (!annotation.Text.StartsWith(UserText.PrecisionUnsupported, System.StringComparison.Ordinal)) continue;
+                return annotation.Text.Substring(UserText.PrecisionUnsupported.Length).TrimStart(':', ' ');
+            }
+            return null;
         }
 
         private static bool IsStrongClubOpening(PositionState ps) =>

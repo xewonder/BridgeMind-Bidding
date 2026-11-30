@@ -44,9 +44,14 @@ namespace BridgeBidding
     /// - Any rebid by responder after opener's rebid over the negative.  The auction stops
     ///   being Precision-defined there and falls through to the generic competitive ladder.
     /// - Opener's rebid at the three level other than 3NT (no jump shifts, no splinters).
-    /// - Responses to the limited openings (1D/1H/1S/1NT/2C/2D) and to the weak openings.
-    ///   These fall through to the generic competitive ladder; see
-    ///   <see cref="PrecisionClub.GetPositionCalls"/>.
+    /// - Responses to the Precision 1NT opening (13-15).  Responses to the OTHER limited
+    ///   openings (1D/1H/1S/2C/2D) and to the weak openings ARE implemented - see
+    ///   <see cref="PrecisionRespond"/> - but the narrow notrump needs Stayman and transfer
+    ///   machinery keyed to 13-15 rather than 15-17, and re-using the standard structure would
+    ///   publish agreements this variant has not made.
+    /// - Any position after the opponents intervene over a limited opening, and responder's
+    ///   second and later calls over a limited opening.  Both fall through to the generic
+    ///   competitive ladder; see <see cref="PrecisionClub.GetPositionCalls"/>.
     /// - A redouble by responder, and any meaning for the opponents' double of 1C beyond the
     ///   interference structure above.
     /// </summary>
@@ -74,20 +79,29 @@ namespace BridgeBidding
         /// The fallback used for every Precision position this variant does not implement:
         /// the generic competitive ladder.  Returning it from an explicitly named method keeps
         /// the gap visible in the call graph instead of hiding it in a default branch.
+        ///
+        /// Every call this position produces is annotated with the NAME of the gap, so a
+        /// consumer can tell an unsupported position from a Precision agreement by reading
+        /// <see cref="PrecisionClub.GapNameOf"/> instead of guessing from the bid text.  The
+        /// annotation is a Convention rather than an Alert: it describes a hole in OUR system,
+        /// not a meaning the opponents are entitled to be told about.  A gap still returns a
+        /// legal call - the engine must never refuse to bid - but it no longer returns one
+        /// that silently looks like an agreement.
         /// </summary>
-        internal static PositionCalls UnsupportedContinuation(PositionState ps)
+        /// <param name="ps">The position to answer.</param>
+        /// <param name="gapName">
+        /// What this position is, in the same words the published gap list uses.  Pass the
+        /// specific name from the code that decided to fall through; do not re-derive it here.
+        /// </param>
+        internal static PositionCalls UnsupportedContinuation(PositionState ps, string gapName = null)
         {
             var calls = new PositionCalls(ps);
-            calls.AddRules(Compete.CompBids);
+            var features = Compete.CompBids(ps).ToList();
+            var name = gapName ?? UserText.PrecisionUnsupported;
+            features.Add(Convention($"{UserText.PrecisionUnsupported}: {name}"));
+            calls.AddRules(features);
             return calls;
         }
-
-        /// <summary>
-        /// Used as the partner-bids factory for the limited and weak Precision openings.
-        /// Named rather than omitted so that the absence of a Precision response structure
-        /// after (say) a Precision 1D is a documented decision, not an oversight.
-        /// </summary>
-        public static PositionCalls NotApplicable(PositionState ps) => UnsupportedContinuation(ps);
 
         /// <summary>Responder's first call over the strong artificial 1C.</summary>
         public static PositionCalls Response(PositionState ps)

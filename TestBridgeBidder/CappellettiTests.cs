@@ -579,6 +579,56 @@ namespace TestBridgeBidder
         }
 
         [TestMethod]
+        public void Advance_PassingTheBothMajorsBidPublishesTheDenominationActuallyBid()
+        {
+            // PARTNER-SUIT IDENTIFICATION, the case the consuming engine most needs to get
+            // right.  The both-majors overcall describes HEARTS AND SPADES, but the
+            // denomination it is bid in is diamonds under the standard treatment and clubs
+            // under the modified one.  Passing it means "play here", so the pass promises six
+            // cards in the denomination actually bid - a suit the overcall itself says nothing
+            // about.  Asserting only that the call is "Pass" would not catch a pass that
+            // promised hearts, which is the misreading that sends an opening lead into a suit
+            // the partnership does not hold.
+            var standard = ChosenAdvance(Adv6Diamonds, "1NT 2D Pass", Std);
+            Assert.AreEqual("Pass", standard.Call.ToString());
+            AssertPublished(standard, Suit.Diamonds, 6);
+            AssertPublishesNoLength(standard, Suit.Hearts);
+            AssertPublishesNoLength(standard, Suit.Spades);
+
+            var modified = ChosenAdvance(Adv6Clubs, "1NT 2C Pass", Mod);
+            Assert.AreEqual("Pass", modified.Call.ToString());
+            AssertPublished(modified, Suit.Clubs, 6);
+            AssertPublishesNoLength(modified, Suit.Hearts);
+            AssertPublishesNoLength(modified, Suit.Spades);
+        }
+
+        private static CallDetails ChosenAdvance(string hand, string auction, string conventions)
+        {
+            var ps = NextToAct("N", 4, hand, auction, conventions);
+            var choices = ps.GetPositionCalls();
+            Assert.IsNotNull(choices.BestCall, $"no rule endorsed any call for {hand} in '{auction}'");
+            return choices.BestCall;
+        }
+
+        private static void AssertPublished(CallDetails details, Suit suit, int min)
+        {
+            var shape = details.ShowHand().Suits[suit].Shape;
+            Assert.IsTrue(shape.HasValue, $"the call {details.Call} published no length in {suit}");
+            Assert.AreEqual(min, shape.Value.Min, $"the call {details.Call} published the wrong floor in {suit}");
+        }
+
+        // HandSummary.TrimShape fills in every unclaimed suit as (0, n) so the four maxima add
+        // up to thirteen, so "published nothing" is a floor of zero rather than a null shape.
+        private static void AssertPublishesNoLength(CallDetails details, Suit suit)
+        {
+            var shape = details.ShowHand().Suits[suit].Shape;
+            var min = shape.HasValue ? shape.Value.Min : 0;
+            Assert.AreEqual(0, min,
+                $"the call {details.Call} promised {min}+ cards in {suit}, which it does not describe");
+        }
+
+
+        [TestMethod]
         [DataRow(Adv5Hearts, "Pass", DisplayName = "3+ hearts passes")]
         [DataRow(Adv4S3H, "Pass", DisplayName = "3 hearts passes")]
         [DataRow(Adv4H2S, "Pass", DisplayName = "4 hearts passes")]
