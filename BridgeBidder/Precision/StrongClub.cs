@@ -114,13 +114,22 @@ namespace BridgeBidding
                 features.Add(Shows(bid, HighCardPoints(Positive), Shape(suit, 5, 13)));
             }
 
-            // Positive notrump responses: 8+ HCP and no five-card suit, banded.
-            features.Add(Properties(Bid._1NT, PositiveFollowUp, forcingToGame: true,
-                                    convention: UserText.PrecisionPositive,
-                                    alert: UserText.PrecisionPositiveNotrumpAlert));
-            features.Add(Shows(Bid._1NT, HighCardPoints(PositiveNotrump1), NoFiveCardSuit, OppsStopped));
-            features.Add(Shows(Bid._2NT, HighCardPoints(PositiveNotrump2), NoFiveCardSuit, OppsStopped));
-            features.Add(Shows(Bid._3NT, HighCardPoints(PositiveNotrump3), NoFiveCardSuit, OppsStopped));
+            // Positive notrump responses: 8+ HCP and no five-card suit, banded.  Every band
+            // carries the same continuation factory: a positive response is game-forcing
+            // whichever band it lands in, so the opener's rebid must be the Precision one in
+            // all three cases.  Attaching it only to 1NT left the 2NT and 3NT positives falling
+            // through to the generic competitive ladder, which is how a mutation inside
+            // PositiveFollowUp was once invisible - the code path was not actually reached.
+            foreach (var (bid, band) in new[]
+                     {
+                         (Bid._1NT, PositiveNotrump1), (Bid._2NT, PositiveNotrump2), (Bid._3NT, PositiveNotrump3)
+                     })
+            {
+                features.Add(Properties(bid, PositiveFollowUp, forcingToGame: true,
+                                        convention: UserText.PrecisionPositive,
+                                        alert: UserText.PrecisionPositiveNotrumpAlert));
+                features.Add(Shows(bid, HighCardPoints(band), NoFiveCardSuit, OppsStopped));
+            }
 
             choices.AddRules(features);
             return choices;
@@ -150,16 +159,28 @@ namespace BridgeBidding
                 features.Add(Shows(bid, HighCardPoints(Positive), Shape(suit, 5, 13)));
             }
 
-            features.Add(Shows(Bid._1NT, HighCardPoints(PositiveNotrump1), NoFiveCardSuit, OppsStopped));
-            features.Add(Shows(Bid._2NT, HighCardPoints(PositiveNotrump2), NoFiveCardSuit, OppsStopped));
-            features.Add(Shows(Bid._3NT, HighCardPoints(PositiveNotrump3), NoFiveCardSuit, OppsStopped));
+            // Same three positive notrump bands as uncontested, and each carries the
+            // continuation factory for the same reason.  A band whose bid is no longer legal
+            // (the opponents are above it) is skipped by the engine, and a hand left with no
+            // legal rung is a named gap rather than something quietly answered here.
+            foreach (var (bid, band) in new[]
+                     {
+                         (Bid._1NT, PositiveNotrump1), (Bid._2NT, PositiveNotrump2), (Bid._3NT, PositiveNotrump3)
+                     })
+            {
+                features.Add(Properties(bid, PositiveFollowUp, forcingToGame: true,
+                                        convention: UserText.PrecisionPositive,
+                                        alert: UserText.PrecisionPositiveNotrumpAlert));
+                features.Add(Shows(bid, HighCardPoints(band), NoFiveCardSuit, OppsStopped));
+            }
+
             // A weak hand doubles.  Deliberately NOT backed by a last-resort rung: the bands
             // above cover every hand at every level at which they are legal, and once the
             // opponents have pushed the auction past 3NT the bands are not legal either - at
             // which point the one-round force is released by their bid and passing is the
-            // correct answer rather than a five-level guess.  A plant that inverted the
-            // exclusion inside EnsureAnAnswer left this position green, which is the evidence
-            // that the floor was never what answered it.
+            // correct answer rather than a five-level guess.  A planted defect proved no
+            // reachable hand depended on such a floor, so it was deleted instead of kept as
+            // untestable dead weight.
             features.Add(Shows(Call.Pass, HighCardPoints(Negative)));
 
             choices.AddRules(features);

@@ -415,13 +415,24 @@ namespace TestBridgeBidder
             // Partner's positive was already at the game level, so the game force is satisfied
             // and raising to a five-level contract with no fit would be a guess.
             //
-            // Honest mechanism note: this Pass is produced by the engine's documented default
-            // (no Precision rung matches at that level), NOT by a rung this variant declares.
-            // An explicit terminal Pass was written and then deleted after a planted defect
-            // removing it changed no observed call.  The arm still pins real end-to-end
-            // behaviour - adding any competing rung here turns it red - but it must not be
-            // read as evidence of a Precision agreement that does not exist.
+            // Mechanism, established by planting a defect: the 3NT response carries the
+            // PositiveFollowUp continuation factory, that factory reaches no rung once 3NT is
+            // no longer a legal call, and the engine's documented default then answers Pass.
+            // There is no explicit Pass rung here - one was written and deleted after a plant
+            // showed removing it changed nothing.  The arm is falsifiable by adding ANY
+            // competing rung to PositiveFollowUp; it is not evidence of a Precision agreement
+            // that does not exist, and must not be read as one.
             Assert.AreEqual("Pass", Rebid(Strong16Bal, "1C Pass 3NT Pass"));
+
+            // And the path really is Precision's own rather than the generic fallback: the
+            // 3NT response must have carried the continuation factory, which is what a plant
+            // inside PositiveFollowUp can then falsify.
+            var state = State(1, Strong16Bal, "1C Pass 3NT Pass", Prec);
+            var responder = state.Positions[Direction.S];
+            var response = responder.GetCallDetails(responder.CallCount - 1);
+            Assert.AreEqual("3NT", response.Call.ToString());
+            Assert.IsNotNull(response.Properties?.PartnerBids,
+                "the 3NT positive carries no continuation, so the opener's rebid is not a Precision agreement");
         }
 
         // ══════════════════════════════════════════════════════════════════════
