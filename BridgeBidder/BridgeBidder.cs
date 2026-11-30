@@ -104,12 +104,15 @@ namespace BridgeBidding
 			return choices[Call.Pass];
 		}
 
-		public static string[] ExplainHistory(string deal, string auction, string nsSystem = "SAYC", string ewSystem = "SAYC")
+		// Not implemented.  The default system token is the registry's canonical default rather
+		// than "SAYC": BiddingIdentifiers.CanonicalSystem refuses "SAYC", so advertising it as a
+		// default here would name a token the library rejects the moment these are implemented.
+		public static string[] ExplainHistory(string deal, string auction, string nsSystem = BiddingIdentifiers.TwoOverOneGameForce, string ewSystem = BiddingIdentifiers.TwoOverOneGameForce)
 		{
 			throw new NotImplementedException();
 		}
 
-		public static HandSummary[] SummarizeHistory(string deal, string auction, string nsSystem = "SAYC", string ewSystem = "SAYC")
+		public static HandSummary[] SummarizeHistory(string deal, string auction, string nsSystem = BiddingIdentifiers.TwoOverOneGameForce, string ewSystem = BiddingIdentifiers.TwoOverOneGameForce)
 		{
 			throw new NotImplementedException();
 		}

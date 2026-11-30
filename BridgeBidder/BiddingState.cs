@@ -69,15 +69,17 @@ namespace BridgeBidding
 
 
         // Resolves a partnership's configured bidding system.  Null/empty and the legacy
-        // "LC-Basic" name mean the library default; "TwoOverOneGameForce" and "SAYC" name
-        // that same default explicitly (SuggestBid has always been documented in those
-        // terms), and "PrecisionClub" selects the Precision opening structure.  An unknown
-        // identifier throws rather than silently bidding a system the caller did not ask
-        // for - a front end that offers a system it cannot actually get is worse than one
-        // that reports the gap.
+        // "LC-Basic" name mean the library default; "TwoOverOneGameForce" names that same
+        // default explicitly, and "PrecisionClub" (alias "Precision") selects the Precision
+        // opening structure.  Every accepted token is listed in BiddingIdentifiers.Systems.
+        // "SAYC" is deliberately NOT one of them: this library implements a single standard
+        // structure and does not claim that structure is SAYC, so the token is refused rather
+        // than aliased.  An unknown identifier throws rather than silently bidding a system
+        // the caller did not ask for - a front end that offers a system it cannot actually
+        // get is worse than one that reports the gap.
         private static IBiddingSystem GetBidSystem(string bidSystem)
         {
-            if (string.IsNullOrEmpty(bidSystem) || bidSystem == "LC-Basic")
+            if (string.IsNullOrEmpty(bidSystem) || bidSystem == BiddingIdentifiers.LCBasic)
             {
                 return new LCStandard();
             }
