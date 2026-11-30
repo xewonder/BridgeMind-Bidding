@@ -129,12 +129,27 @@ const PLANTS = [
     filter: 'FullyQualifiedName~Opening_NotrumpTakesPrecedenceOverOneDiamond',
   },
   {
-    name: 'positive 16+ notrump band removed under interference over 1C',
+    name: 'positive 16+ notrump band made unreachable',
     guards: 'Interference_AStrongBalancedHandReachesTheTopNotrumpBand',
     file: 'BridgeBidder/Precision/StrongClub.cs',
-    find: 'features.Add(Shows(Bid._3NT, HighCardPoints(PositiveNotrump3), NoFiveCardSuit, OppsStopped));\n            // A weak hand doubles.',
-    repl: '// planted: 16+ band removed\n            // A weak hand doubles.',
+    // The band is declared once as a tuple and used by both Response and InterferenceResponse,
+    // so replacing it in both is the honest mutation of "the 16+ band is gone".
+    find: '(Bid._3NT, PositiveNotrump3)',
+    repl: '(Bid._3NT, (100, 120))',
+    all: true,
     filter: 'FullyQualifiedName~Interference_AStrongBalancedHandReachesTheTopNotrumpBand',
+  },
+  {
+    name: 'positive notrump responses lose their continuation factory',
+    guards: 'Rebid_AfterAGameLevelPositivePassesRatherThanBumping (asserts the factory is attached)',
+    file: 'BridgeBidder/Precision/StrongClub.cs',
+    // This is the defect commit aa23c73 fixed: without the factory the opener's rebid after a
+    // 2NT or 3NT positive silently falls through to the generic competitive ladder, so the
+    // code path stops being a Precision agreement at all.
+    find: 'features.Add(Properties(bid, PositiveFollowUp, forcingToGame: true,\n                                        convention: UserText.PrecisionPositive,\n                                        alert: UserText.PrecisionPositiveNotrumpAlert));',
+    repl: '// planted: continuation factory removed from the notrump positives',
+    all: true,
+    filter: 'FullyQualifiedName~Rebid_AfterAGameLevelPositivePassesRatherThanBumping',
   },
   {
     name: 'competing rung added at game level after a positive response',
@@ -182,8 +197,11 @@ for (const plant of PLANTS) {
   const occurrences = normalised.split(plant.find).length - 1;
 
   if (occurrences === 0 || (occurrences > 1 && !plant.all)) {
+    // Reported, never thrown past: a stale anchor is a finding about the harness, and losing
+    // the other plants' results would hide it.  Every field the reporter reads is present.
     results.push({ ...plant, verdict: `ANCHOR-PROBLEM (found ${occurrences}x)`, ok: false,
-                   restored: true, before, after: before, failedNames: [] });
+                   restored: true, before: before.slice(0, 16), after: before.slice(0, 16),
+                   failedNames: [], summary: [] });
     continue;
   }
 
