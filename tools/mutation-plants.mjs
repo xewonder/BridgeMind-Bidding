@@ -69,7 +69,7 @@ const PLANTS = [
     file: 'BridgeBidder/Conventions/Cappelletti.cs',
     find: 'var majorsBid = modified ? Bid._2C : Bid._2D;',
     repl: 'var majorsBid = Bid._2D;',
-    filter: 'FullyQualifiedName~ModifiedVariant_',
+    filter: 'FullyQualifiedName~ModifiedVariant_|FullyQualifiedName~Document_EncodesTheModifiedTwoClubAsShowingBothMajors|FullyQualifiedName~Document_RoleVersusDenominationMatrix',
   },
   {
     name: 'Modified Cappelletti relay collapses onto the standard one',
@@ -77,7 +77,7 @@ const PLANTS = [
     file: 'BridgeBidder/Conventions/Cappelletti.cs',
     find: 'ps.PairState.Conventions.ModifiedCappelletti ? Bid._2H : Bid._2D;',
     repl: 'Bid._2D;',
-    filter: 'FullyQualifiedName~ModifiedVariant_RelayIsPassedWithHearts',
+    filter: 'FullyQualifiedName~ModifiedVariant_RelayIsPassedWithHearts|FullyQualifiedName~Document_EncodesTheModifiedRelayPassAsShowingHearts',
   },
   {
     name: 'RoleRound guard removed from the Cappelletti gate (passed hand)',
@@ -361,6 +361,140 @@ const PLANTS = [
     find: 'if (InterferedOverPartnersLastCall(ps))',
     repl: 'if (false)',
     filter: 'FullyQualifiedName~NegativeRebid_InterferenceOverTheRebidIsANamedGap',
+  },
+
+  // ── The authoritative Cappelletti definitions export ─────────────────────────────────────
+  // A generated document has a failure mode a hand-written one does not: it can stop reading
+  // the engine and start repeating itself.  These plants break the DERIVATION, one step at a
+  // time, and each is guarded by an arm that re-measures the engine independently of the
+  // document - so a plant that reddens proves the arm compares the two rather than trusting one.
+  {
+    name: 'definitions export: the penalty double is dropped from the family',
+    guards: 'Document_EveryFamilyCallIsDescribedForBothVariants',
+    file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
+    find: '        ("Double", Call.Double),\n',
+    repl: '',
+    filter: 'FullyQualifiedName~Document_EveryFamilyCallIsDescribedForBothVariants',
+  },
+  {
+    name: 'definitions export: naturalness is asserted natural instead of computed',
+    guards: 'Document_EncodesTheModifiedTwoDiamondIsArtificialWithNoSuitShown and Document_EncodesTheStandardTwoDiamondAsArtificialShowingBothMajors',
+    file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
+    // This is the exact misreading the export exists to prevent: a Modified 2D described as a
+    // natural diamond overcall.  If the arm cannot see this plant, it is reading the document
+    // back to itself instead of comparing it with the engine.
+    find: 'if (!promisesBidSuit) return "artificial";',
+    repl: 'if (!promisesBidSuit) return "natural";',
+    filter: 'FullyQualifiedName~Document_EncodesTheModifiedTwoDiamondIsArtificial|FullyQualifiedName~Document_EncodesTheStandardTwoDiamondAsArtificial',
+  },
+  {
+    name: 'definitions export: TrimShape bounds are read as suit promises',
+    guards: 'Document_EncodesTheStandardTwoDiamondAsArtificialShowingBothMajors and Document_EncodesTheModifiedTwoClubAsShowingBothMajors',
+    file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
+    // ShowHand() publishes two kinds of entry: a promise (5+ hearts) and a bound derived by
+    // HandSummary.TrimShape() (at most 3 clubs).  Conflating them makes every call look like it
+    // shows every suit, which is the difference between an artificial bid and a natural one.
+    find: 'private const int PromisedLengthFloor = 3;',
+    repl: 'private const int PromisedLengthFloor = 0;',
+    filter: 'FullyQualifiedName~Document_EncodesTheStandardTwoDiamondAsArtificial|FullyQualifiedName~Document_EncodesTheModifiedTwoClubAsShowingBothMajors',
+  },
+  {
+    name: 'definitions export: the Modified relay pass stops being recognised as showing hearts',
+    guards: 'Document_EncodesTheModifiedRelayPassAsShowingHearts',
+    file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
+    find: 'var passShowsHearts = byHand.Any(b => b.HandType == "oneLongSuit:hearts" && b.Call == "Pass");',
+    repl: 'var passShowsHearts = false;',
+    filter: 'FullyQualifiedName~Document_EncodesTheModifiedRelayPassAsShowingHearts',
+  },
+  {
+    name: 'definitions export: every call collapses onto one role',
+    guards: 'Document_EncodesTheModifiedTwoDiamondIsArtificialWithNoSuitShown and Document_EncodesTheStandardTwoDiamondAsArtificialShowingBothMajors',
+    file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
+    find: 'if (roles.Count == 1) return roles[0];',
+    repl: 'if (roles.Count == 1) return RoleUnassigned;',
+    filter: 'FullyQualifiedName~Document_EncodesTheModifiedTwoDiamondIsArtificial|FullyQualifiedName~Document_EncodesTheStandardTwoDiamondAsArtificial',
+  },
+  {
+    name: 'definitions export: Greek copy claims to be engine-sourced',
+    guards: 'Document_ExplanationsCarryBothLanguagesWithHonestProvenance',
+    file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
+    // The engine carries no Greek at all.  A document that says otherwise would let a front end
+    // present un-reviewed copy as if the engine had produced it.
+    find: 'json.WriteBoolean("engineSourced", false);',
+    repl: 'json.WriteBoolean("engineSourced", true);',
+    all: true,
+    filter: 'FullyQualifiedName~Document_ExplanationsCarryBothLanguagesWithHonestProvenance',
+  },
+  {
+    name: 'definitions export: Greek keyed by denomination instead of by measured role',
+    guards: 'Document_ExplanationsCarryBothLanguagesWithHonestProvenance',
+    file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
+    find: 'json.WriteString("keyedByRole", role);',
+    repl: 'json.WriteString("keyedByRole", call);',
+    filter: 'FullyQualifiedName~Document_ExplanationsCarryBothLanguagesWithHonestProvenance',
+  },
+  {
+    name: 'definitions export: the registry gap list is emptied instead of copied verbatim',
+    guards: 'Document_RegistryValuesAreVerbatimFromTheEngine',
+    file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
+    find: 'foreach (var gap in BiddingIdentifiers.UnsupportedContinuationsForConvention(id)) json.WriteStringValue(gap);',
+    repl: 'foreach (var gap in Array.Empty<string>()) json.WriteStringValue(gap);',
+    filter: 'FullyQualifiedName~Document_RegistryValuesAreVerbatimFromTheEngine',
+  },
+  {
+    name: 'definitions export: the Precision gap list is truncated',
+    guards: 'Document_PrecisionReportedGapsAreVerbatimFromTheEngine',
+    file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
+    find: 'foreach (var gap in PrecisionClub.ReportedGaps) json.WriteStringValue(gap);',
+    repl: 'foreach (var gap in PrecisionClub.ReportedGaps.Take(3)) json.WriteStringValue(gap);',
+    filter: 'FullyQualifiedName~Document_PrecisionReportedGapsAreVerbatimFromTheEngine',
+  },
+  {
+    name: 'definitions export: the variant discriminator becomes optional',
+    guards: 'Document_VariantDiscriminatorForbidsApplyingSemanticsWithoutIt',
+    file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
+    find: 'json.WriteBoolean("requiredBeforeApplyingSemantics", true);',
+    repl: 'json.WriteBoolean("requiredBeforeApplyingSemantics", false);',
+    filter: 'FullyQualifiedName~Document_VariantDiscriminatorForbidsApplyingSemanticsWithoutIt',
+  },
+  {
+    name: 'definitions export: the mutual-exclusion pair is not published',
+    guards: 'Document_MutualExclusionNamesTheIncompatiblePair',
+    file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
+    find: 'foreach (var pair in BiddingIdentifiers.IncompatiblePairs)',
+    repl: 'foreach (var pair in BiddingIdentifiers.IncompatiblePairs.Take(0))',
+    filter: 'FullyQualifiedName~Document_MutualExclusionNamesTheIncompatiblePair',
+  },
+  {
+    name: 'definitions export: every probed position is reported as a trigger',
+    guards: 'Document_TriggerProbesRecordBothFiringAndNonFiringPositions',
+    file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
+    // The export has to be self-describing about where the convention does NOT fire.  A probe
+    // that answers true everywhere would advertise a passed hand as a Cappelletti position.
+    find: 'applies = Cappelletti.AppliesAt(PositionFor(DealFor(dealer, seat, AdvancerProbeHand), auction, variantId));',
+    repl: 'applies = true;',
+    filter: 'FullyQualifiedName~Document_TriggerProbesRecordBothFiringAndNonFiringPositions',
+  },
+  {
+    name: 'definitions export: auctions are sent to the engine with readable names it cannot parse',
+    guards: 'Document_EveryOvercallCarriesResponsesAndTheRelayAndMinorAskAreNamed',
+    file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
+    // Call.Parse accepts only "X" for a double and throws on "Double".  Dropping the token
+    // boundary makes the advancer-after-double auction unparseable, so the whole continuation
+    // set for the penalty double disappears.
+    find: 'displayName == "Double" ? "X" : displayName == "Redouble" ? "XX" : displayName;',
+    repl: 'displayName;',
+    filter: 'FullyQualifiedName~Document_EveryOvercallCarriesResponsesAndTheRelayAndMinorAskAreNamed',
+  },
+  {
+    name: 'definitions export: the document identifier changes, so the golden copy no longer matches',
+    guards: 'Export_RegeneratedFromTheEngine_MatchesTheCheckedInGoldenCopy and Export_IsValidJsonAndCarriesTheSchemaVersion',
+    file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
+    // Proves the byte pin can actually fail: a generator that emits something different from
+    // the checked-in golden copy must redden, otherwise the pin is decorative.
+    find: 'json.WriteString("document", "bridgemind.cappelletti-definitions");',
+    repl: 'json.WriteString("document", "bridgemind.cappelletti-definitions-DRIFTED");',
+    filter: 'FullyQualifiedName~Export_RegeneratedFromTheEngine|FullyQualifiedName~Export_IsValidJsonAndCarriesTheSchemaVersion',
   },
 ];
 

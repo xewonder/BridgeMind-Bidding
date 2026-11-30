@@ -424,6 +424,57 @@ public class CappellettiDefinitionsExportTests
         Assert.IsTrue(provenance.GetProperty("requiresOwnerReview").GetBoolean());
     }
 
+    /// <summary>
+    /// The export must be self-describing about where the convention does NOT fire, and those
+    /// answers must be the engine's, not an assertion that every probed position triggers.
+    /// </summary>
+    [TestMethod]
+    public void Document_TriggerProbesRecordBothFiringAndNonFiringPositions()
+    {
+        using var doc = LoadDocument();
+        foreach (var id in new[] { Std, Mod })
+        {
+            var v = doc.RootElement.GetProperty("variants").EnumerateArray()
+                        .Single(e => e.GetProperty("id").GetString() == id);
+            var probes = v.GetProperty("trigger").GetProperty("probedPositions").EnumerateArray().ToList();
+            Assert.IsTrue(probes.Count >= 8, $"{id}: too few trigger positions probed");
+            Assert.IsTrue(probes.Any(p => p.GetProperty("cappellettiApplies").GetBoolean()),
+                $"{id}: no probed position fires the convention");
+            Assert.IsTrue(probes.Any(p => !p.GetProperty("cappellettiApplies").GetBoolean()),
+                $"{id}: every probed position fires, so the probe cannot distinguish a trigger");
+
+            var passedHand = probes.Single(p =>
+                p.GetProperty("label").GetString()!.Contains("passed hand", StringComparison.Ordinal));
+            Assert.IsFalse(passedHand.GetProperty("cappellettiApplies").GetBoolean(),
+                $"{id}: a passed hand must not trigger Cappelletti - the trigger needs RoleRound 1");
+
+            var balancing = probes.Single(p =>
+                p.GetProperty("label").GetString()!.Contains("balancing", StringComparison.Ordinal));
+            Assert.IsTrue(balancing.GetProperty("cappellettiApplies").GetBoolean(),
+                $"{id}: the balancing seat is a trigger position");
+        }
+    }
+
+    [TestMethod]
+    public void Document_MutualExclusionNamesTheIncompatiblePair()
+    {
+        using var doc = LoadDocument();
+        var pairs = doc.RootElement.GetProperty("mutualExclusion").GetProperty("incompatiblePairs")
+                        .EnumerateArray().ToList();
+        Assert.AreEqual(BiddingIdentifiers.IncompatiblePairs.Length, pairs.Count,
+            "the exported incompatible-pair list must be BiddingIdentifiers.IncompatiblePairs");
+
+        var pair = pairs.Single();
+        var ends = new[] { pair.GetProperty("a").GetString(), pair.GetProperty("b").GetString() };
+        CollectionAssert.AreEquivalent(new[] { Std, Mod }, ends,
+            "the two Cappelletti variants must be named as mutually exclusive");
+        StringAssert.Contains(pair.GetProperty("reason").GetString(), "same calls");
+
+        // The engine rule the exported list is derived from.
+        StringAssert.Contains(doc.RootElement.GetProperty("mutualExclusion")
+                                .GetProperty("enforcedBy").GetString(), "ConventionSet.Parse");
+    }
+
     [TestMethod]
     public void Document_VariantDiscriminatorForbidsApplyingSemanticsWithoutIt()
     {
