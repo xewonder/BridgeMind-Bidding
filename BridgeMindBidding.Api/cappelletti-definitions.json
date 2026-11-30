@@ -1,0 +1,4495 @@
+{
+  "document": "bridgemind.cappelletti-definitions",
+  "schemaVersion": 1,
+  "title": "Cappelletti / Modified Cappelletti defence over an opponent's 1NT opening",
+  "generatedFrom": {
+    "engine": "BridgeBidding (BridgeBidder, netstandard2.0) - the same library POST /suggest-bid bids with",
+    "generator": "BridgeMindBidding.Api.CappellettiDefinitions.BuildJson()",
+    "pinnedBy": "BridgeMindBidding.Api.Tests/CappellettiDefinitionsExportTests.cs",
+    "goldenCopy": "BridgeMindBidding.Api/cappelletti-definitions.json",
+    "regenerate": "set BRIDGEMIND_REGENERATE_DEFINITIONS=1 && dotnet test Bridgit.sln --filter FullyQualifiedName~CappellettiDefinitionsExportTests",
+    "handWritten": false,
+    "method": "Every structural field is measured from the engine: roles by probing nine archetypal overcaller hands through BridgeBidding.BridgeBidder.SuggestBid and inverting the result; shown suits and strength from CallDetails.ShowHand(); forcing from CallProperties; English explanation text from the CallAnnotation list the engine attaches to each call; responses and continuations by replaying real auctions and enumerating the PositionCalls the engine offers; registry values (support, selectable, aliases, incompatibleWith, unsupportedContinuations) read from BiddingIdentifiers, and the Precision gap list from PrecisionClub.ReportedGaps. The only authored content is the Greek copy, which is flagged as new and un-reviewed."
+  },
+  "variantDiscriminator": {
+    "requestField": "conventionsNS / conventionsEW on POST /suggest-bid",
+    "parsedBy": "BridgeBidding.ConventionSet.Parse",
+    "requiredBeforeApplyingSemantics": true,
+    "defaultWhenAbsent": "neither variant: every 2-level call keeps its natural overcall meaning",
+    "canonicalValues": [
+      {
+        "id": "Cappelletti",
+        "aliases": [
+          "Hamilton"
+        ]
+      },
+      {
+        "id": "ModifiedCappelletti",
+        "aliases": []
+      }
+    ],
+    "warning": "The two variants are DISTINCT agreements, not settings of one agreement. A consumer that has not resolved the variant must not explain any call in this family: the same denomination carries a different hand type under each. Resolve through BiddingIdentifiers.CanonicalConvention, which collapses the alias 'Hamilton' onto 'Cappelletti' and never merges the two variants."
+  },
+  "mutualExclusion": {
+    "incompatiblePairs": [
+      {
+        "a": "Cappelletti",
+        "b": "ModifiedCappelletti",
+        "reason": "Both assign meanings to the same calls over an opponent's 1NT, and they disagree on which denomination shows one long suit and which shows both majors."
+      }
+    ],
+    "enforcedBy": "BridgeBidding.ConventionSet.Parse - throws ArgumentException, which POST /suggest-bid surfaces as HTTP 400",
+    "enforcedAtConstruction": "BridgeBidding.ConventionSet constructor also throws, so an inconsistent set cannot be built directly either",
+    "uiGuidance": "Selecting one variant must disable the other in the UI rather than allowing both to be submitted and reporting the 400. BiddingIdentifiers.IncompatibleWith(id) is derived from the same IncompatiblePairs table the parser enforces, so greying out from this list cannot drift from the rule that is actually applied."
+  },
+  "roleVersusDenomination": {
+    "summary": "STANDARD Cappelletti is read off the DENOMINATION: 2C is the one-suited bid and 2D shows both majors. MODIFIED Cappelletti dispatches on the ROLE the partnership assigned, and swaps exactly those two: 2C shows both majors and 2D is the one-suited bid. The remaining denominations (Double, 2H, 2S, 2NT) carry the same role in both variants. A consumer that reads the denomination alone will explain a Modified 2D as a natural diamond overcall; it is artificial and promises no diamonds at all.",
+    "roles": [
+      {
+        "role": "penaltyDouble",
+        "standard": "Double",
+        "modified": "Double",
+        "swappedBetweenVariants": false
+      },
+      {
+        "role": "oneLongSuit",
+        "standard": "2C",
+        "modified": "2D",
+        "swappedBetweenVariants": true
+      },
+      {
+        "role": "bothMajors",
+        "standard": "2D",
+        "modified": "2C",
+        "swappedBetweenVariants": true
+      },
+      {
+        "role": "majorAndMinor:hearts",
+        "standard": "2H",
+        "modified": "2H",
+        "swappedBetweenVariants": false
+      },
+      {
+        "role": "majorAndMinor:spades",
+        "standard": "2S",
+        "modified": "2S",
+        "swappedBetweenVariants": false
+      },
+      {
+        "role": "bothMinors",
+        "standard": "2NT",
+        "modified": "2NT",
+        "swappedBetweenVariants": false
+      }
+    ],
+    "definingDetails": {
+      "standardRelay": "2D",
+      "modifiedRelay": "2H",
+      "modifiedRelayPassedWithHearts": "Pass",
+      "standardRelayPassedWithHearts": "2H",
+      "note": "The Modified one-suited bid is 2D, so its cheapest relay is 2H - which is above hearts. The overcaller therefore PASSES the relay to show hearts, because there is no room to name it. That pass is the defining continuation of the Modified variant and is measured here, not described. Under the standard treatment the relay is 2D and every suit can be named above it, so the relay is never passed."
+    }
+  },
+  "variants": [
+    {
+      "id": "Cappelletti",
+      "displayName": "Cappelletti",
+      "registry": {
+        "aliases": [
+          "Hamilton"
+        ],
+        "selectable": true,
+        "support": "partial",
+        "incompatibleWith": [
+          "ModifiedCappelletti"
+        ],
+        "unsupportedContinuations": [
+          "a passed hand: the trigger requires the seat's first non-pass call, so a hand that opened with Pass falls through to the natural overcall ladder",
+          "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger",
+          "any opponent interference over our Cappelletti bid other than a Pass",
+          "Lebensohl-style distinctions, a 3-level ask after the both-majors bid, slam exploration after a Cappelletti overcall, and a run-out by a strong advancer",
+          "Cappelletti over a 1NT opening that has been doubled or redoubled"
+        ]
+      },
+      "trigger": {
+        "description": "An opponent has OPENED 1NT, 1NT is still the contract, and this seat is making its FIRST non-pass call as the overcaller - direct seat or balancing seat, unpassed hand. Outside that position the natural overcall ladder applies unchanged.",
+        "engineConditions": [
+          "ps.PairState.Conventions.PlaysCappellettiFamily",
+          "ps.Role == PositionRole.Overcaller",
+          "ps.RoleRound == 1",
+          "ps.BiddingState.OpeningBid equals 1NT",
+          "ps.IsOpponentsContract",
+          "ps.BiddingState.Contract.Bid equals 1NT",
+          "!ps.RightHandOpponent.Doubled"
+        ],
+        "probedPositions": [
+          {
+            "label": "direct seat, dealer North",
+            "dealer": "N",
+            "auction": "1NT",
+            "seat": "East",
+            "cappellettiApplies": true
+          },
+          {
+            "label": "direct seat, dealer East",
+            "dealer": "E",
+            "auction": "1NT",
+            "seat": "South",
+            "cappellettiApplies": true
+          },
+          {
+            "label": "direct seat, dealer South",
+            "dealer": "S",
+            "auction": "1NT",
+            "seat": "West",
+            "cappellettiApplies": true
+          },
+          {
+            "label": "direct seat, dealer West",
+            "dealer": "W",
+            "auction": "1NT",
+            "seat": "North",
+            "cappellettiApplies": true
+          },
+          {
+            "label": "balancing seat",
+            "dealer": "N",
+            "auction": "1NT Pass Pass",
+            "seat": "West",
+            "cappellettiApplies": true
+          },
+          {
+            "label": "passed hand: opened with Pass, RoleRound is 2",
+            "dealer": "W",
+            "auction": "Pass 1NT Pass Pass",
+            "seat": "West",
+            "cappellettiApplies": false
+          },
+          {
+            "label": "opponent opened 1H, not 1NT",
+            "dealer": "N",
+            "auction": "1H",
+            "seat": "East",
+            "cappellettiApplies": false
+          },
+          {
+            "label": "opponent opened 1C, not 1NT",
+            "dealer": "N",
+            "auction": "1C",
+            "seat": "East",
+            "cappellettiApplies": false
+          },
+          {
+            "label": "1NT is no longer the contract: they transferred",
+            "dealer": "N",
+            "auction": "1NT Pass 2H",
+            "seat": "East",
+            "cappellettiApplies": false
+          },
+          {
+            "label": "overcaller's second call, not the first",
+            "dealer": "N",
+            "auction": "1NT Pass Pass 2C Pass Pass",
+            "seat": "East",
+            "cappellettiApplies": false
+          },
+          {
+            "label": "our side opened: 1NT is our contract",
+            "dealer": "N",
+            "auction": "1NT Pass",
+            "seat": "North",
+            "cappellettiApplies": false
+          }
+        ],
+        "reachedByProbe": "The trigger fires in both the direct and the balancing seat, and does not fire for a passed hand, over a suit opening, over a 1NT that is no longer the contract, or on the overcaller's second call."
+      },
+      "roleProbe": [
+        {
+          "handType": "oneLongSuit:spades",
+          "role": "oneLongSuit",
+          "pbn": "AQJ987.62.54.432",
+          "engineCalled": "2C"
+        },
+        {
+          "handType": "oneLongSuit:hearts",
+          "role": "oneLongSuit",
+          "pbn": "632.AQJ987.54.43",
+          "engineCalled": "2C"
+        },
+        {
+          "handType": "oneLongSuit:diamonds",
+          "role": "oneLongSuit",
+          "pbn": "62.543.AKQJ987.3",
+          "engineCalled": "2C"
+        },
+        {
+          "handType": "oneLongSuit:clubs",
+          "role": "oneLongSuit",
+          "pbn": "62.543.3.AKQJ987",
+          "engineCalled": "2C"
+        },
+        {
+          "handType": "bothMajors",
+          "role": "bothMajors",
+          "pbn": "KQJ98.AQ987.5.43",
+          "engineCalled": "2D"
+        },
+        {
+          "handType": "majorAndMinor:hearts",
+          "role": "majorAndMinor:hearts",
+          "pbn": "6.AQJ98.73.KQJ98",
+          "engineCalled": "2H"
+        },
+        {
+          "handType": "majorAndMinor:spades",
+          "role": "majorAndMinor:spades",
+          "pbn": "AQJ98.62.KQJ98.4",
+          "engineCalled": "2S"
+        },
+        {
+          "handType": "bothMinors",
+          "role": "bothMinors",
+          "pbn": "62.5.AQJ98.KQJ98",
+          "engineCalled": "2NT"
+        },
+        {
+          "handType": "penaltyDouble",
+          "role": "penaltyDouble",
+          "pbn": "KQJ9.AQT.KJ9.T87",
+          "engineCalled": "Double"
+        }
+      ],
+      "calls": [
+        {
+          "call": "Double",
+          "engineToken": "X",
+          "role": "penaltyDouble",
+          "denominationBid": null,
+          "suitsShown": [],
+          "naturalness": "natural",
+          "artificial": false,
+          "denominationIsAmbiguous": false,
+          "shows": {
+            "strength": "15+ points (no upper limit); 15+ HCP (no upper limit); balanced",
+            "pointsMin": 15,
+            "pointsMax": null,
+            "pointsMeasure": "highCardPoints",
+            "promisedLengths": {},
+            "publishedShape": {
+              "Clubs": "2-5",
+              "Diamonds": "2-5",
+              "Hearts": "2-5",
+              "Spades": "2-5"
+            },
+            "balanced": true
+          },
+          "ruleDescriptions": [
+            "15+ HCP",
+            "balanced"
+          ],
+          "forcing": {
+            "oneRound": false,
+            "toGame": false,
+            "note": "Not forcing. An overcall in this family does not oblige partner to bid; the advances below are offered, not demanded, except where a response is itself marked forcingOneRound."
+          },
+          "explanation": {
+            "en": {
+              "source": "BridgeBidding.CallAnnotation attached by the engine",
+              "annotations": [
+                "Convention: Cappelletti: penalty double of 1NT"
+              ],
+              "alert": null,
+              "convention": "Cappelletti: penalty double of 1NT"
+            },
+            "el": {
+              "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+              "engineSourced": false,
+              "reviewedByOwner": false,
+              "keyedByRole": "penaltyDouble",
+              "alert": "Cappelletti: τιμωρητικό Κοντρέ στο 1NT",
+              "short": "Τιμωρητικό Κοντρέ. Δείχνει τουλάχιστον τα φύλλα του ανοίξαντα στο 1NT (15+ HCP) και ισορροπημένη κατανομή. Είναι η μόνη δήλωση της οικογένειας που δεσμεύει ένα ισορροπημένο δυνατό χέρι, οπότε ένα ακανόνιστο χέρι με τους ίδιους πόντους κατεβαίνει στα σκαλοπάτια της δεύτερης πίστας.",
+              "measured": "Φυσική δήλωση. · 15+ πόντοι · ισορροπημένη κατανομή · μη επιτακτικό."
+            }
+          },
+          "selectedByProbeHands": [
+            "penaltyDouble"
+          ],
+          "hasResponses": true
+        },
+        {
+          "call": "2C",
+          "engineToken": "2C",
+          "role": "oneLongSuit",
+          "denominationBid": "Clubs",
+          "suitsShown": [],
+          "naturalness": "artificial",
+          "artificial": true,
+          "denominationIsAmbiguous": true,
+          "shows": {
+            "strength": "7+ points (no upper limit); measured in starting points",
+            "pointsMin": 7,
+            "pointsMax": null,
+            "pointsMeasure": "startingPoints",
+            "promisedLengths": {},
+            "publishedShape": {},
+            "balanced": null
+          },
+          "ruleDescriptions": [
+            "7+ points",
+            "6+ ♣",
+            "6+ ♦",
+            "6+ ♥",
+            "6+ ♠"
+          ],
+          "forcing": {
+            "oneRound": false,
+            "toGame": false,
+            "note": "Not forcing. An overcall in this family does not oblige partner to bid; the advances below are offered, not demanded, except where a response is itself marked forcingOneRound."
+          },
+          "explanation": {
+            "en": {
+              "source": "BridgeBidding.CallAnnotation attached by the engine",
+              "annotations": [
+                "Alert: Cappelletti: one long suit (6+), any denomination",
+                "Convention: Cappelletti"
+              ],
+              "alert": "Cappelletti: one long suit (6+), any denomination",
+              "convention": "Cappelletti"
+            },
+            "el": {
+              "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+              "engineSourced": false,
+              "reviewedByOwner": false,
+              "keyedByRole": "oneLongSuit",
+              "alert": "Cappelletti: ένα μακρύ χρώμα (6+), οποιαδήποτε ονομασία",
+              "short": "Τεχνητή δήλωση. Δείχνει ένα μακρύ χρώμα με 6+ φύλλα, σε οποιαδήποτε από τις τέσσερις ονομασίες. Η ονομασία που δηλώνεται ΔΕΝ κατονομάζει το χρώμα: το χέρι μπορεί να είναι οποιοδήποτε από τα τέσσερα, και το ρελέ του συνεχίζοντα είναι αυτό που αναγκάζει τον παρεμβαίνοντα να κατονομάσει το χρώμα του. Το Πάσο του συνεχίζοντα πάνω σε αυτή τη δήλωση δείχνει 6+ φύλλα στην ονομασία που δηλώθηκε και ζητά διόρθωση αν το χρώμα του παρεμβαίνοντα είναι άλλο.",
+              "measured": "Τεχνητή δήλωση: η ονομασία Σπαθιά δεν περιγράφει το χέρι. · Δείχνει ένα από τα τέσσερα χρώματα, χωρίς να κατονομάζει ποιο · 7+ πόντοι · μη επιτακτικό."
+            }
+          },
+          "selectedByProbeHands": [
+            "oneLongSuit:spades",
+            "oneLongSuit:hearts",
+            "oneLongSuit:diamonds",
+            "oneLongSuit:clubs"
+          ],
+          "hasResponses": true
+        },
+        {
+          "call": "2D",
+          "engineToken": "2D",
+          "role": "bothMajors",
+          "denominationBid": "Diamonds",
+          "suitsShown": [
+            "Hearts",
+            "Spades"
+          ],
+          "naturalness": "artificial",
+          "artificial": true,
+          "denominationIsAmbiguous": false,
+          "shows": {
+            "strength": "7+ points (no upper limit); measured in starting points; 5+ hearts; 5+ spades",
+            "pointsMin": 7,
+            "pointsMax": null,
+            "pointsMeasure": "startingPoints",
+            "promisedLengths": {
+              "Hearts": "5+",
+              "Spades": "5+"
+            },
+            "publishedShape": {
+              "Clubs": "0-3",
+              "Diamonds": "0-3",
+              "Hearts": "5-8",
+              "Spades": "5-8"
+            },
+            "balanced": null
+          },
+          "ruleDescriptions": [
+            "7+ points",
+            "5+ ♥",
+            "5+ ♠"
+          ],
+          "forcing": {
+            "oneRound": false,
+            "toGame": false,
+            "note": "Not forcing. An overcall in this family does not oblige partner to bid; the advances below are offered, not demanded, except where a response is itself marked forcingOneRound."
+          },
+          "explanation": {
+            "en": {
+              "source": "BridgeBidding.CallAnnotation attached by the engine",
+              "annotations": [
+                "Alert: Cappelletti: 5-5 or better in both majors",
+                "Convention: Cappelletti"
+              ],
+              "alert": "Cappelletti: 5-5 or better in both majors",
+              "convention": "Cappelletti"
+            },
+            "el": {
+              "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+              "engineSourced": false,
+              "reviewedByOwner": false,
+              "keyedByRole": "bothMajors",
+              "alert": "Cappelletti: 5-5 ή καλύτερα και στα δύο μαζέρ",
+              "short": "Τεχνητή δήλωση. Δείχνει 5-5 ή καλύτερα και στα δύο μαζέρ. Προσοχή: η ονομασία που δηλώνεται δεν είναι κανένα από τα δύο μαζέρ, οπότε το Πάσο του συνεχίζοντα πάνω της υπόσχεται μήκος στην ονομασία που δηλώθηκε και όχι σε κάποιο μαζέρ.",
+              "measured": "Τεχνητή δήλωση: η ονομασία Καρά δεν περιγράφει το χέρι. · Δείχνει Κούπες και Πίκες · 7+ πόντοι · μη επιτακτικό."
+            }
+          },
+          "selectedByProbeHands": [
+            "bothMajors"
+          ],
+          "hasResponses": true
+        },
+        {
+          "call": "2H",
+          "engineToken": "2H",
+          "role": "majorAndMinor:hearts",
+          "denominationBid": "Hearts",
+          "suitsShown": [
+            "Hearts"
+          ],
+          "naturalness": "naturalPlusUndisclosedSuit",
+          "artificial": false,
+          "denominationIsAmbiguous": false,
+          "shows": {
+            "strength": "7+ points (no upper limit); measured in starting points; 5+ hearts",
+            "pointsMin": 7,
+            "pointsMax": null,
+            "pointsMeasure": "startingPoints",
+            "promisedLengths": {
+              "Hearts": "5+"
+            },
+            "publishedShape": {
+              "Clubs": "0-8",
+              "Diamonds": "0-8",
+              "Hearts": "5-13",
+              "Spades": "0-8"
+            },
+            "balanced": null
+          },
+          "ruleDescriptions": [
+            "7+ points",
+            "5+ ♥",
+            "5+ ♣",
+            "5+ ♦"
+          ],
+          "forcing": {
+            "oneRound": false,
+            "toGame": false,
+            "note": "Not forcing. An overcall in this family does not oblige partner to bid; the advances below are offered, not demanded, except where a response is itself marked forcingOneRound."
+          },
+          "explanation": {
+            "en": {
+              "source": "BridgeBidding.CallAnnotation attached by the engine",
+              "annotations": [
+                "Alert: Cappelletti: 5+ hearts and a 5+ minor",
+                "Convention: Cappelletti"
+              ],
+              "alert": "Cappelletti: 5+ hearts and a 5+ minor",
+              "convention": "Cappelletti"
+            },
+            "el": {
+              "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+              "engineSourced": false,
+              "reviewedByOwner": false,
+              "keyedByRole": "majorAndMinor:hearts",
+              "alert": "Cappelletti: 5+ Κούπες και ένα 5+ μινέρ",
+              "short": "Δείχνει 5+ Κούπες και ένα 5+ μινέρ, το οποίο δεν κατονομάζεται. Εδώ η ονομασία που δηλώνεται είναι φυσική κατά το ήμισυ: οι Κούπες είναι πραγματικά το χρώμα της δήλωσης, ενώ το μινέρ μένει αδιευκρίνιστο ώσπου ο συνεχίζων να ρωτήσει με 2NT.",
+              "measured": "Φυσική ως προς την ονομασία που δηλώνεται, με ένα δεύτερο χρώμα που δεν κατονομάζεται. · Δείχνει Κούπες · 7+ πόντοι · μη επιτακτικό."
+            }
+          },
+          "selectedByProbeHands": [
+            "majorAndMinor:hearts"
+          ],
+          "hasResponses": true
+        },
+        {
+          "call": "2S",
+          "engineToken": "2S",
+          "role": "majorAndMinor:spades",
+          "denominationBid": "Spades",
+          "suitsShown": [
+            "Spades"
+          ],
+          "naturalness": "naturalPlusUndisclosedSuit",
+          "artificial": false,
+          "denominationIsAmbiguous": false,
+          "shows": {
+            "strength": "7+ points (no upper limit); measured in starting points; 5+ spades",
+            "pointsMin": 7,
+            "pointsMax": null,
+            "pointsMeasure": "startingPoints",
+            "promisedLengths": {
+              "Spades": "5+"
+            },
+            "publishedShape": {
+              "Clubs": "0-8",
+              "Diamonds": "0-8",
+              "Hearts": "0-8",
+              "Spades": "5-13"
+            },
+            "balanced": null
+          },
+          "ruleDescriptions": [
+            "7+ points",
+            "5+ ♠",
+            "5+ ♣",
+            "5+ ♦"
+          ],
+          "forcing": {
+            "oneRound": false,
+            "toGame": false,
+            "note": "Not forcing. An overcall in this family does not oblige partner to bid; the advances below are offered, not demanded, except where a response is itself marked forcingOneRound."
+          },
+          "explanation": {
+            "en": {
+              "source": "BridgeBidding.CallAnnotation attached by the engine",
+              "annotations": [
+                "Alert: Cappelletti: 5+ spades and a 5+ minor",
+                "Convention: Cappelletti"
+              ],
+              "alert": "Cappelletti: 5+ spades and a 5+ minor",
+              "convention": "Cappelletti"
+            },
+            "el": {
+              "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+              "engineSourced": false,
+              "reviewedByOwner": false,
+              "keyedByRole": "majorAndMinor:spades",
+              "alert": "Cappelletti: 5+ Πίκες και ένα 5+ μινέρ",
+              "short": "Δείχνει 5+ Πίκες και ένα 5+ μινέρ, το οποίο δεν κατονομάζεται. Οι Πίκες είναι το φυσικό κομμάτι της δήλωσης, το μινέρ μένει αδιευκρίνιστο ώσπου ο συνεχίζων να ρωτήσει με 2NT.",
+              "measured": "Φυσική ως προς την ονομασία που δηλώνεται, με ένα δεύτερο χρώμα που δεν κατονομάζεται. · Δείχνει Πίκες · 7+ πόντοι · μη επιτακτικό."
+            }
+          },
+          "selectedByProbeHands": [
+            "majorAndMinor:spades"
+          ],
+          "hasResponses": true
+        },
+        {
+          "call": "2NT",
+          "engineToken": "2NT",
+          "role": "bothMinors",
+          "denominationBid": null,
+          "suitsShown": [
+            "Clubs",
+            "Diamonds"
+          ],
+          "naturalness": "artificial",
+          "artificial": true,
+          "denominationIsAmbiguous": false,
+          "shows": {
+            "strength": "7+ points (no upper limit); measured in starting points; 5+ clubs; 5+ diamonds",
+            "pointsMin": 7,
+            "pointsMax": null,
+            "pointsMeasure": "startingPoints",
+            "promisedLengths": {
+              "Clubs": "5+",
+              "Diamonds": "5+"
+            },
+            "publishedShape": {
+              "Clubs": "5-8",
+              "Diamonds": "5-8",
+              "Hearts": "0-3",
+              "Spades": "0-3"
+            },
+            "balanced": null
+          },
+          "ruleDescriptions": [
+            "7+ points",
+            "5+ ♣",
+            "5+ ♦"
+          ],
+          "forcing": {
+            "oneRound": false,
+            "toGame": false,
+            "note": "Not forcing. An overcall in this family does not oblige partner to bid; the advances below are offered, not demanded, except where a response is itself marked forcingOneRound."
+          },
+          "explanation": {
+            "en": {
+              "source": "BridgeBidding.CallAnnotation attached by the engine",
+              "annotations": [
+                "Alert: Cappelletti: 5-5 or better in both minors",
+                "Convention: Cappelletti"
+              ],
+              "alert": "Cappelletti: 5-5 or better in both minors",
+              "convention": "Cappelletti"
+            },
+            "el": {
+              "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+              "engineSourced": false,
+              "reviewedByOwner": false,
+              "keyedByRole": "bothMinors",
+              "alert": "Cappelletti: 5-5 ή καλύτερα και στα δύο μινέρ",
+              "short": "Τεχνητή δήλωση. Δείχνει 5-5 ή καλύτερα και στα δύο μινέρ. Ο συνεχίζων διαλέγει το καλύτερο μινέρ στο επίπεδο τρία για τελικό συμβόλαιο.",
+              "measured": "Τεχνητή δήλωση. · Δείχνει Σπαθιά και Καρά · 7+ πόντοι · μη επιτακτικό."
+            }
+          },
+          "selectedByProbeHands": [
+            "bothMinors"
+          ],
+          "hasResponses": true
+        }
+      ],
+      "continuations": [
+        {
+          "key": "advancerAfterPenaltyDouble",
+          "after": "Double",
+          "seat": "advancer (partner of the overcaller)",
+          "auction": "1NT Double Pass",
+          "auctionForEngine": "1NT X Pass",
+          "purpose": "Responses to the PENALTY DOUBLE. Pass defends; a two-level suit is a weak run-out.",
+          "calls": [
+            {
+              "call": "Pass",
+              "engineToken": "Pass",
+              "shows": "5+ points",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Πάσο: παίζει άμυνα εναντίον του 1NT με Κοντρέ. Είναι η προεπιλογή με οτιδήποτε δεν είναι εντελώς αδύναμο χέρι."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2C",
+              "engineToken": "2C",
+              "shows": "0–4 points | 5+ ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Clubs"
+              ],
+              "publishedShape": {
+                "Clubs": "5-13",
+                "Diamonds": "0-8",
+                "Hearts": "0-8",
+                "Spades": "0-8"
+              },
+              "pointsMin": 0,
+              "pointsMax": 4,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Σπαθιά · 0-4 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2D",
+              "engineToken": "2D",
+              "shows": "0–4 points | 5+ ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Diamonds"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "5-13",
+                "Hearts": "0-8",
+                "Spades": "0-8"
+              },
+              "pointsMin": 0,
+              "pointsMax": 4,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Καρά · 0-4 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2H",
+              "engineToken": "2H",
+              "shows": "0–4 points | 5+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "5-13",
+                "Spades": "0-8"
+              },
+              "pointsMin": 0,
+              "pointsMax": 4,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 0-4 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2S",
+              "engineToken": "2S",
+              "shows": "0–4 points | 5+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "0-8",
+                "Spades": "5-13"
+              },
+              "pointsMin": 0,
+              "pointsMax": 4,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 0-4 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "advancerAfterOneSuited",
+          "after": "2C",
+          "seat": "advancer (partner of the overcaller)",
+          "auction": "1NT 2C Pass",
+          "auctionForEngine": "1NT 2C Pass",
+          "purpose": "Responses to the ONE-LONG-SUIT overcall. The relay ask is 2D; it is forcing one round and obliges the overcaller to name the suit. Passing the overcall shows length in the denomination actually bid and asks partner to correct if that is not their suit.",
+          "calls": [
+            {
+              "call": "Pass",
+              "engineToken": "Pass",
+              "shows": "0–9 points | 6+ ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Clubs"
+              ],
+              "publishedShape": {
+                "Clubs": "6-13",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "Convention: Cappelletti"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Πάσο πάνω στη δήλωση ενός μακρού χρώματος: δείχνει 6+ φύλλα στην ονομασία που δηλώθηκε και ζητά από τον παρεμβαίνοντα να διορθώσει στο δικό του χρώμα αν είναι διαφορετικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2D",
+              "engineToken": "2D",
+              "shows": "no hand requirement: this is the rung that always answers",
+              "forcingOneRound": true,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "Convention: relay ask for partner's suit"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Ρελέ: ερώτημα για το χρώμα του παρεμβαίνοντα. Επιτακτικό για έναν γύρο, χωρίς δική του απαίτηση σε φύλλα - είναι το σκαλοπάτι που απαντά πάντα."
+                }
+              },
+              "isRelayAsk": true,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2H",
+              "engineToken": "2H",
+              "shows": "0–10 points | 5+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "5-13",
+                "Spades": "0-8"
+              },
+              "pointsMin": 0,
+              "pointsMax": 10,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 0-10 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2S",
+              "engineToken": "2S",
+              "shows": "0–10 points | 5+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "0-8",
+                "Spades": "5-13"
+              },
+              "pointsMin": 0,
+              "pointsMax": 10,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 0-10 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2NT",
+              "engineToken": "2NT",
+              "shows": "11–12 points | balanced (balanced)",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {
+                "Clubs": "2-5",
+                "Diamonds": "2-5",
+                "Hearts": "2-5",
+                "Spades": "2-5"
+              },
+              "pointsMin": 11,
+              "pointsMax": 12,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει καμία κατονομαζόμενη κατανομή · 11-12 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "advancerAfterBothMajors",
+          "after": "2D",
+          "seat": "advancer (partner of the overcaller)",
+          "auction": "1NT 2D Pass",
+          "auctionForEngine": "1NT 2D Pass",
+          "purpose": "Responses to the BOTH-MAJORS overcall. Note that passing promises length in the denomination partner bid - which is NOT either of the majors the call describes.",
+          "calls": [
+            {
+              "call": "Pass",
+              "engineToken": "Pass",
+              "shows": "0–9 points | 6+ ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Diamonds"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "6-13",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Πάσο πάνω στη δήλωση των δύο μαζέρ: δείχνει 6+ φύλλα στην ονομασία που δηλώθηκε - η οποία ΔΕΝ είναι κανένα από τα δύο μαζέρ που περιγράφει η δήλωση."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2H",
+              "engineToken": "2H",
+              "shows": "0–9 points | 3+ ♥ | ♥ longer or equal to ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει καμία κατονομαζόμενη κατανομή · μη επιτακτικό · χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα άλλο δεν ταιριάζει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2S",
+              "engineToken": "2S",
+              "shows": "0–9 points | 3+ ♠ | ♠ longer or equal to ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει καμία κατονομαζόμενη κατανομή · μη επιτακτικό · χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα άλλο δεν ταιριάζει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2NT",
+              "engineToken": "2NT",
+              "shows": "11–12 points | balanced (balanced)",
+              "forcingOneRound": true,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {
+                "Clubs": "2-5",
+                "Diamonds": "2-5",
+                "Hearts": "2-5",
+                "Spades": "2-5"
+              },
+              "pointsMin": 11,
+              "pointsMax": 12,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "Convention: game invitation, partner chooses the major"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Ισορροπημένο προσκλητικό για Μανς: ζητά από τον παρεμβαίνοντα να διαλέξει μαζέρ. Επιτακτικό για έναν γύρο, γιατί ένα προσκλητικό που ο σύντροφος θα μπορούσε να περάσει θα άφηνε το ζευγάρι στο 2NT ενώ υπάρχει γνωστή συμφωνία 5-5 σε μαζέρ δίπλα του."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3H",
+              "engineToken": "3H",
+              "shows": "10–12 points | 4+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-9",
+                "Diamonds": "0-9",
+                "Hearts": "4-13",
+                "Spades": "0-9"
+              },
+              "pointsMin": 10,
+              "pointsMax": 12,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 10-12 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3S",
+              "engineToken": "3S",
+              "shows": "10–12 points | 4+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-9",
+                "Diamonds": "0-9",
+                "Hearts": "0-9",
+                "Spades": "4-13"
+              },
+              "pointsMin": 10,
+              "pointsMax": 12,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 10-12 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "4H",
+              "engineToken": "4H",
+              "shows": "25+ pair points | 3+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "3-13",
+                "Spades": "0-10"
+              },
+              "pointsMin": 0,
+              "pointsMax": 33,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 0-33 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "4S",
+              "engineToken": "4S",
+              "shows": "25+ pair points | 3+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "0-10",
+                "Spades": "3-13"
+              },
+              "pointsMin": 0,
+              "pointsMax": 33,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 0-33 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "advancerAfterHeartsAndMinor",
+          "after": "2H",
+          "seat": "advancer (partner of the overcaller)",
+          "auction": "1NT 2H Pass",
+          "auctionForEngine": "1NT 2H Pass",
+          "purpose": "Responses to a MAJOR-AND-A-MINOR overcall. 2NT asks for the minor and is forcing one round.",
+          "calls": [
+            {
+              "call": "Pass",
+              "engineToken": "Pass",
+              "shows": "0–9 points | 3+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "3-13",
+                "Spades": "0-10"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Πάσο · 0-9 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2S",
+              "engineToken": "2S",
+              "shows": "0–10 points | 5+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "0-8",
+                "Spades": "5-13"
+              },
+              "pointsMin": 0,
+              "pointsMax": 10,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 0-10 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2NT",
+              "engineToken": "2NT",
+              "shows": "no hand requirement: this is the rung that always answers",
+              "forcingOneRound": true,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "Convention: ask for partner's minor"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Ερώτημα για το μινέρ. Επιτακτικό για έναν γύρο, οπότε ο παρεμβαίνων υποχρεούται να το κατονομάσει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": true
+            },
+            {
+              "call": "3C",
+              "engineToken": "3C",
+              "shows": "0–9 points | 6+ ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Clubs"
+              ],
+              "publishedShape": {
+                "Clubs": "6-13",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Σπαθιά · 0-9 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3D",
+              "engineToken": "3D",
+              "shows": "0–9 points | 6+ ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Diamonds"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "6-13",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Καρά · 0-9 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3H",
+              "engineToken": "3H",
+              "shows": "10–12 points | 3+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "3-13",
+                "Spades": "0-10"
+              },
+              "pointsMin": 10,
+              "pointsMax": 12,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 10-12 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "4H",
+              "engineToken": "4H",
+              "shows": "25+ pair points | 3+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "3-13",
+                "Spades": "0-10"
+              },
+              "pointsMin": 0,
+              "pointsMax": 33,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 0-33 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "advancerAfterSpadesAndMinor",
+          "after": "2S",
+          "seat": "advancer (partner of the overcaller)",
+          "auction": "1NT 2S Pass",
+          "auctionForEngine": "1NT 2S Pass",
+          "purpose": "Responses to a MAJOR-AND-A-MINOR overcall. 2NT asks for the minor and is forcing one round.",
+          "calls": [
+            {
+              "call": "Pass",
+              "engineToken": "Pass",
+              "shows": "0–9 points | 3+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "0-10",
+                "Spades": "3-13"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Πάσο · 0-9 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2NT",
+              "engineToken": "2NT",
+              "shows": "no hand requirement: this is the rung that always answers",
+              "forcingOneRound": true,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "Convention: ask for partner's minor"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Ερώτημα για το μινέρ. Επιτακτικό για έναν γύρο, οπότε ο παρεμβαίνων υποχρεούται να το κατονομάσει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": true
+            },
+            {
+              "call": "3C",
+              "engineToken": "3C",
+              "shows": "0–9 points | 6+ ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Clubs"
+              ],
+              "publishedShape": {
+                "Clubs": "6-13",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Σπαθιά · 0-9 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3D",
+              "engineToken": "3D",
+              "shows": "0–9 points | 6+ ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Diamonds"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "6-13",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Καρά · 0-9 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3H",
+              "engineToken": "3H",
+              "shows": "0–10 points | 5+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "5-13",
+                "Spades": "0-8"
+              },
+              "pointsMin": 0,
+              "pointsMax": 10,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 0-10 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3S",
+              "engineToken": "3S",
+              "shows": "10–12 points | 3+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "0-10",
+                "Spades": "3-13"
+              },
+              "pointsMin": 10,
+              "pointsMax": 12,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 10-12 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "4S",
+              "engineToken": "4S",
+              "shows": "25+ pair points | 3+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "0-10",
+                "Spades": "3-13"
+              },
+              "pointsMin": 0,
+              "pointsMax": 33,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 0-33 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "advancerAfterBothMinors",
+          "after": "2NT",
+          "seat": "advancer (partner of the overcaller)",
+          "auction": "1NT 2NT Pass",
+          "auctionForEngine": "1NT 2NT Pass",
+          "purpose": "Responses to the BOTH-MINORS overcall.",
+          "calls": [
+            {
+              "call": "3C",
+              "engineToken": "3C",
+              "shows": "2+ ♣ | ♣ longer or equal to ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {
+                "Clubs": "2-13",
+                "Diamonds": "0-11",
+                "Hearts": "0-11",
+                "Spades": "0-11"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει καμία κατονομαζόμενη κατανομή · μη επιτακτικό · χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα άλλο δεν ταιριάζει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3D",
+              "engineToken": "3D",
+              "shows": "2+ ♦ | ♦ longer or equal to ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {
+                "Clubs": "0-11",
+                "Diamonds": "2-13",
+                "Hearts": "0-11",
+                "Spades": "0-11"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει καμία κατονομαζόμενη κατανομή · μη επιτακτικό · χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα άλλο δεν ταιριάζει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3H",
+              "engineToken": "3H",
+              "shows": "0–10 points | 6+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "0-7",
+                "Hearts": "6-13",
+                "Spades": "0-7"
+              },
+              "pointsMin": 0,
+              "pointsMax": 10,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 0-10 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3S",
+              "engineToken": "3S",
+              "shows": "0–10 points | 6+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "6-13"
+              },
+              "pointsMin": 0,
+              "pointsMax": 10,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 0-10 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "4C",
+              "engineToken": "4C",
+              "shows": "11+ points | 4+ ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Clubs"
+              ],
+              "publishedShape": {
+                "Clubs": "4-13",
+                "Diamonds": "0-9",
+                "Hearts": "0-9",
+                "Spades": "0-9"
+              },
+              "pointsMin": 11,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Σπαθιά · 11+ πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "4D",
+              "engineToken": "4D",
+              "shows": "11+ points | 4+ ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Diamonds"
+              ],
+              "publishedShape": {
+                "Clubs": "0-9",
+                "Diamonds": "4-13",
+                "Hearts": "0-9",
+                "Spades": "0-9"
+              },
+              "pointsMin": 11,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Καρά · 11+ πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "overcallerRelayAnswer",
+          "after": "2C then the 2D relay",
+          "seat": "overcaller",
+          "auction": "1NT 2C Pass 2D Pass",
+          "auctionForEngine": "1NT 2C Pass 2D Pass",
+          "purpose": "The overcaller names the six-card suit in answer to the relay. The suit comes from the hand, not from the bid - this is the point of the convention.",
+          "calls": [
+            {
+              "call": "Pass",
+              "engineToken": "Pass",
+              "shows": "no hand requirement: this is the rung that always answers",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Πάσο ασφαλείας. Το ρελέ είναι επιτακτικό για έναν γύρο, οπότε η θέση πρέπει πάντα να παράγει δήλωση· αυτό το σκαλοπάτι πιάνει ένα χέρι που καμία κατανομή δεν ταίριαξε. Δεν είναι μέρος της συμφωνίας και δεν πρέπει να περιγράφεται ως τέτοιο."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2H",
+              "engineToken": "2H",
+              "shows": "named in answer to the relay by a hand holding hearts",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "0-7",
+                "Hearts": "6-13",
+                "Spades": "0-7"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "probe oneLongSuit:hearts (632.AQJ987.54.43) -> 2H"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2S",
+              "engineToken": "2S",
+              "shows": "named in answer to the relay by a hand holding spades",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "6-13"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "probe oneLongSuit:spades (AQJ987.62.54.432) -> 2S"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3C",
+              "engineToken": "3C",
+              "shows": "named in answer to the relay by a hand holding clubs",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Clubs"
+              ],
+              "publishedShape": {
+                "Clubs": "6-13",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "probe oneLongSuit:clubs (62.543.3.AKQJ987) -> 3C"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Σπαθιά · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3D",
+              "engineToken": "3D",
+              "shows": "named in answer to the relay by a hand holding diamonds",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Diamonds"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "6-13",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "probe oneLongSuit:diamonds (62.543.AKQJ987.3) -> 3D"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Καρά · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "overcallerCorrectionAfterPass",
+          "after": "2C passed by partner, then reopened by the opponents",
+          "seat": "overcaller",
+          "auction": "1NT 2C Pass Pass Double",
+          "auctionForEngine": "1NT 2C Pass Pass X",
+          "purpose": "The overcaller's correction after partner passed the one-suited bid. Partner's pass promised length in the denomination WE bid; if that is not our suit we must say so, which is the whole reason the bid is artificial.",
+          "calls": [
+            {
+              "call": "Pass",
+              "engineToken": "Pass",
+              "shows": "6+ ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Πάσο · μη επιτακτικό · χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα άλλο δεν ταιριάζει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2D",
+              "engineToken": "2D",
+              "shows": "6+ ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Diamonds"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "6-13",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Καρά · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2H",
+              "engineToken": "2H",
+              "shows": "6+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "0-7",
+                "Hearts": "6-13",
+                "Spades": "0-7"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2S",
+              "engineToken": "2S",
+              "shows": "6+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "6-13"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "overcallerMinorAskAnswer",
+          "after": "2H (hearts and a minor) then the 2NT minor-suit ask",
+          "seat": "overcaller",
+          "auction": "1NT 2H Pass 2NT Pass",
+          "auctionForEngine": "1NT 2H Pass 2NT Pass",
+          "purpose": "The overcaller names the minor in answer to the 2NT ask. The ask is forcing one round, so this position must always produce a call.",
+          "calls": [
+            {
+              "call": "3C",
+              "engineToken": "3C",
+              "shows": "5+ ♣ | ♣ longer or equal to ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει καμία κατονομαζόμενη κατανομή · μη επιτακτικό · χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα άλλο δεν ταιριάζει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3D",
+              "engineToken": "3D",
+              "shows": "5+ ♦ | ♦ longer or equal to ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει καμία κατονομαζόμενη κατανομή · μη επιτακτικό · χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα άλλο δεν ταιριάζει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "overcallerMajorInviteAnswer",
+          "after": "2D (both majors) then the 2NT balanced game invitation",
+          "seat": "overcaller",
+          "auction": "1NT 2D Pass 2NT Pass",
+          "auctionForEngine": "1NT 2D Pass 2NT Pass",
+          "purpose": "The overcaller answers partner's balanced game invitation: sign off in 3H on a minimum, accept in 4H on a maximum. Only hearts is offered, because the both-majors overcall is unreachable with a six-card major - the one-suited rung for that suit is declared first and always wins - so this position is always exactly 5-5.",
+          "calls": [
+            {
+              "call": "3H",
+              "engineToken": "3H",
+              "shows": "7–12 HCP | 5+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "5-13",
+                "Spades": "0-8"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Άρνηση του προσκλητικού: ελάχιστος παρεμβαίνων, 7-12 HCP, με πέντε Κούπες."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "4H",
+              "engineToken": "4H",
+              "shows": "13+ HCP | 5+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "5-13",
+                "Spades": "0-8"
+              },
+              "pointsMin": 13,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Αποδοχή του προσκλητικού: μέγιστος παρεμβαίνων, 13+ HCP, με πέντε Κούπες."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ModifiedCappelletti",
+      "displayName": "Modified Cappelletti",
+      "registry": {
+        "aliases": [],
+        "selectable": true,
+        "support": "partial",
+        "incompatibleWith": [
+          "Cappelletti"
+        ],
+        "unsupportedContinuations": [
+          "a passed hand: the trigger requires the seat's first non-pass call, so a hand that opened with Pass falls through to the natural overcall ladder",
+          "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger",
+          "any opponent interference over our Cappelletti bid other than a Pass",
+          "Lebensohl-style distinctions, a 3-level ask after the both-majors bid, slam exploration after a Cappelletti overcall, and a run-out by a strong advancer",
+          "Cappelletti over a 1NT opening that has been doubled or redoubled"
+        ]
+      },
+      "trigger": {
+        "description": "An opponent has OPENED 1NT, 1NT is still the contract, and this seat is making its FIRST non-pass call as the overcaller - direct seat or balancing seat, unpassed hand. Outside that position the natural overcall ladder applies unchanged.",
+        "engineConditions": [
+          "ps.PairState.Conventions.PlaysCappellettiFamily",
+          "ps.Role == PositionRole.Overcaller",
+          "ps.RoleRound == 1",
+          "ps.BiddingState.OpeningBid equals 1NT",
+          "ps.IsOpponentsContract",
+          "ps.BiddingState.Contract.Bid equals 1NT",
+          "!ps.RightHandOpponent.Doubled"
+        ],
+        "probedPositions": [
+          {
+            "label": "direct seat, dealer North",
+            "dealer": "N",
+            "auction": "1NT",
+            "seat": "East",
+            "cappellettiApplies": true
+          },
+          {
+            "label": "direct seat, dealer East",
+            "dealer": "E",
+            "auction": "1NT",
+            "seat": "South",
+            "cappellettiApplies": true
+          },
+          {
+            "label": "direct seat, dealer South",
+            "dealer": "S",
+            "auction": "1NT",
+            "seat": "West",
+            "cappellettiApplies": true
+          },
+          {
+            "label": "direct seat, dealer West",
+            "dealer": "W",
+            "auction": "1NT",
+            "seat": "North",
+            "cappellettiApplies": true
+          },
+          {
+            "label": "balancing seat",
+            "dealer": "N",
+            "auction": "1NT Pass Pass",
+            "seat": "West",
+            "cappellettiApplies": true
+          },
+          {
+            "label": "passed hand: opened with Pass, RoleRound is 2",
+            "dealer": "W",
+            "auction": "Pass 1NT Pass Pass",
+            "seat": "West",
+            "cappellettiApplies": false
+          },
+          {
+            "label": "opponent opened 1H, not 1NT",
+            "dealer": "N",
+            "auction": "1H",
+            "seat": "East",
+            "cappellettiApplies": false
+          },
+          {
+            "label": "opponent opened 1C, not 1NT",
+            "dealer": "N",
+            "auction": "1C",
+            "seat": "East",
+            "cappellettiApplies": false
+          },
+          {
+            "label": "1NT is no longer the contract: they transferred",
+            "dealer": "N",
+            "auction": "1NT Pass 2H",
+            "seat": "East",
+            "cappellettiApplies": false
+          },
+          {
+            "label": "overcaller's second call, not the first",
+            "dealer": "N",
+            "auction": "1NT Pass Pass 2C Pass Pass",
+            "seat": "East",
+            "cappellettiApplies": false
+          },
+          {
+            "label": "our side opened: 1NT is our contract",
+            "dealer": "N",
+            "auction": "1NT Pass",
+            "seat": "North",
+            "cappellettiApplies": false
+          }
+        ],
+        "reachedByProbe": "The trigger fires in both the direct and the balancing seat, and does not fire for a passed hand, over a suit opening, over a 1NT that is no longer the contract, or on the overcaller's second call."
+      },
+      "roleProbe": [
+        {
+          "handType": "oneLongSuit:spades",
+          "role": "oneLongSuit",
+          "pbn": "AQJ987.62.54.432",
+          "engineCalled": "2D"
+        },
+        {
+          "handType": "oneLongSuit:hearts",
+          "role": "oneLongSuit",
+          "pbn": "632.AQJ987.54.43",
+          "engineCalled": "2D"
+        },
+        {
+          "handType": "oneLongSuit:diamonds",
+          "role": "oneLongSuit",
+          "pbn": "62.543.AKQJ987.3",
+          "engineCalled": "2D"
+        },
+        {
+          "handType": "oneLongSuit:clubs",
+          "role": "oneLongSuit",
+          "pbn": "62.543.3.AKQJ987",
+          "engineCalled": "2D"
+        },
+        {
+          "handType": "bothMajors",
+          "role": "bothMajors",
+          "pbn": "KQJ98.AQ987.5.43",
+          "engineCalled": "2C"
+        },
+        {
+          "handType": "majorAndMinor:hearts",
+          "role": "majorAndMinor:hearts",
+          "pbn": "6.AQJ98.73.KQJ98",
+          "engineCalled": "2H"
+        },
+        {
+          "handType": "majorAndMinor:spades",
+          "role": "majorAndMinor:spades",
+          "pbn": "AQJ98.62.KQJ98.4",
+          "engineCalled": "2S"
+        },
+        {
+          "handType": "bothMinors",
+          "role": "bothMinors",
+          "pbn": "62.5.AQJ98.KQJ98",
+          "engineCalled": "2NT"
+        },
+        {
+          "handType": "penaltyDouble",
+          "role": "penaltyDouble",
+          "pbn": "KQJ9.AQT.KJ9.T87",
+          "engineCalled": "Double"
+        }
+      ],
+      "calls": [
+        {
+          "call": "Double",
+          "engineToken": "X",
+          "role": "penaltyDouble",
+          "denominationBid": null,
+          "suitsShown": [],
+          "naturalness": "natural",
+          "artificial": false,
+          "denominationIsAmbiguous": false,
+          "shows": {
+            "strength": "15+ points (no upper limit); 15+ HCP (no upper limit); balanced",
+            "pointsMin": 15,
+            "pointsMax": null,
+            "pointsMeasure": "highCardPoints",
+            "promisedLengths": {},
+            "publishedShape": {
+              "Clubs": "2-5",
+              "Diamonds": "2-5",
+              "Hearts": "2-5",
+              "Spades": "2-5"
+            },
+            "balanced": true
+          },
+          "ruleDescriptions": [
+            "15+ HCP",
+            "balanced"
+          ],
+          "forcing": {
+            "oneRound": false,
+            "toGame": false,
+            "note": "Not forcing. An overcall in this family does not oblige partner to bid; the advances below are offered, not demanded, except where a response is itself marked forcingOneRound."
+          },
+          "explanation": {
+            "en": {
+              "source": "BridgeBidding.CallAnnotation attached by the engine",
+              "annotations": [
+                "Convention: Modified Cappelletti: penalty double of 1NT"
+              ],
+              "alert": null,
+              "convention": "Modified Cappelletti: penalty double of 1NT"
+            },
+            "el": {
+              "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+              "engineSourced": false,
+              "reviewedByOwner": false,
+              "keyedByRole": "penaltyDouble",
+              "alert": "Modified Cappelletti: τιμωρητικό Κοντρέ στο 1NT",
+              "short": "Τιμωρητικό Κοντρέ. Δείχνει τουλάχιστον τα φύλλα του ανοίξαντα στο 1NT (15+ HCP) και ισορροπημένη κατανομή. Είναι η μόνη δήλωση της οικογένειας που δεσμεύει ένα ισορροπημένο δυνατό χέρι, οπότε ένα ακανόνιστο χέρι με τους ίδιους πόντους κατεβαίνει στα σκαλοπάτια της δεύτερης πίστας.",
+              "measured": "Φυσική δήλωση. · 15+ πόντοι · ισορροπημένη κατανομή · μη επιτακτικό."
+            }
+          },
+          "selectedByProbeHands": [
+            "penaltyDouble"
+          ],
+          "hasResponses": true
+        },
+        {
+          "call": "2C",
+          "engineToken": "2C",
+          "role": "bothMajors",
+          "denominationBid": "Clubs",
+          "suitsShown": [
+            "Hearts",
+            "Spades"
+          ],
+          "naturalness": "artificial",
+          "artificial": true,
+          "denominationIsAmbiguous": false,
+          "shows": {
+            "strength": "7+ points (no upper limit); measured in starting points; 5+ hearts; 5+ spades",
+            "pointsMin": 7,
+            "pointsMax": null,
+            "pointsMeasure": "startingPoints",
+            "promisedLengths": {
+              "Hearts": "5+",
+              "Spades": "5+"
+            },
+            "publishedShape": {
+              "Clubs": "0-3",
+              "Diamonds": "0-3",
+              "Hearts": "5-8",
+              "Spades": "5-8"
+            },
+            "balanced": null
+          },
+          "ruleDescriptions": [
+            "7+ points",
+            "5+ ♥",
+            "5+ ♠"
+          ],
+          "forcing": {
+            "oneRound": false,
+            "toGame": false,
+            "note": "Not forcing. An overcall in this family does not oblige partner to bid; the advances below are offered, not demanded, except where a response is itself marked forcingOneRound."
+          },
+          "explanation": {
+            "en": {
+              "source": "BridgeBidding.CallAnnotation attached by the engine",
+              "annotations": [
+                "Alert: Modified Cappelletti: 5-5 or better in both majors",
+                "Convention: Modified Cappelletti"
+              ],
+              "alert": "Modified Cappelletti: 5-5 or better in both majors",
+              "convention": "Modified Cappelletti"
+            },
+            "el": {
+              "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+              "engineSourced": false,
+              "reviewedByOwner": false,
+              "keyedByRole": "bothMajors",
+              "alert": "Modified Cappelletti: 5-5 ή καλύτερα και στα δύο μαζέρ",
+              "short": "Τεχνητή δήλωση. Δείχνει 5-5 ή καλύτερα και στα δύο μαζέρ. Προσοχή: η ονομασία που δηλώνεται δεν είναι κανένα από τα δύο μαζέρ, οπότε το Πάσο του συνεχίζοντα πάνω της υπόσχεται μήκος στην ονομασία που δηλώθηκε και όχι σε κάποιο μαζέρ.",
+              "measured": "Τεχνητή δήλωση: η ονομασία Σπαθιά δεν περιγράφει το χέρι. · Δείχνει Κούπες και Πίκες · 7+ πόντοι · μη επιτακτικό."
+            }
+          },
+          "selectedByProbeHands": [
+            "bothMajors"
+          ],
+          "hasResponses": true
+        },
+        {
+          "call": "2D",
+          "engineToken": "2D",
+          "role": "oneLongSuit",
+          "denominationBid": "Diamonds",
+          "suitsShown": [],
+          "naturalness": "artificial",
+          "artificial": true,
+          "denominationIsAmbiguous": true,
+          "shows": {
+            "strength": "7+ points (no upper limit); measured in starting points",
+            "pointsMin": 7,
+            "pointsMax": null,
+            "pointsMeasure": "startingPoints",
+            "promisedLengths": {},
+            "publishedShape": {},
+            "balanced": null
+          },
+          "ruleDescriptions": [
+            "7+ points",
+            "6+ ♣",
+            "6+ ♦",
+            "6+ ♥",
+            "6+ ♠"
+          ],
+          "forcing": {
+            "oneRound": false,
+            "toGame": false,
+            "note": "Not forcing. An overcall in this family does not oblige partner to bid; the advances below are offered, not demanded, except where a response is itself marked forcingOneRound."
+          },
+          "explanation": {
+            "en": {
+              "source": "BridgeBidding.CallAnnotation attached by the engine",
+              "annotations": [
+                "Alert: Modified Cappelletti: one long suit (6+), any denomination",
+                "Convention: Modified Cappelletti"
+              ],
+              "alert": "Modified Cappelletti: one long suit (6+), any denomination",
+              "convention": "Modified Cappelletti"
+            },
+            "el": {
+              "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+              "engineSourced": false,
+              "reviewedByOwner": false,
+              "keyedByRole": "oneLongSuit",
+              "alert": "Modified Cappelletti: ένα μακρύ χρώμα (6+), οποιαδήποτε ονομασία",
+              "short": "Τεχνητή δήλωση. Δείχνει ένα μακρύ χρώμα με 6+ φύλλα, σε οποιαδήποτε από τις τέσσερις ονομασίες. Η ονομασία που δηλώνεται ΔΕΝ κατονομάζει το χρώμα: το χέρι μπορεί να είναι οποιοδήποτε από τα τέσσερα, και το ρελέ του συνεχίζοντα είναι αυτό που αναγκάζει τον παρεμβαίνοντα να κατονομάσει το χρώμα του. Το Πάσο του συνεχίζοντα πάνω σε αυτή τη δήλωση δείχνει 6+ φύλλα στην ονομασία που δηλώθηκε και ζητά διόρθωση αν το χρώμα του παρεμβαίνοντα είναι άλλο.",
+              "measured": "Τεχνητή δήλωση: η ονομασία Καρά δεν περιγράφει το χέρι. · Δείχνει ένα από τα τέσσερα χρώματα, χωρίς να κατονομάζει ποιο · 7+ πόντοι · μη επιτακτικό."
+            }
+          },
+          "selectedByProbeHands": [
+            "oneLongSuit:spades",
+            "oneLongSuit:hearts",
+            "oneLongSuit:diamonds",
+            "oneLongSuit:clubs"
+          ],
+          "hasResponses": true
+        },
+        {
+          "call": "2H",
+          "engineToken": "2H",
+          "role": "majorAndMinor:hearts",
+          "denominationBid": "Hearts",
+          "suitsShown": [
+            "Hearts"
+          ],
+          "naturalness": "naturalPlusUndisclosedSuit",
+          "artificial": false,
+          "denominationIsAmbiguous": false,
+          "shows": {
+            "strength": "7+ points (no upper limit); measured in starting points; 5+ hearts",
+            "pointsMin": 7,
+            "pointsMax": null,
+            "pointsMeasure": "startingPoints",
+            "promisedLengths": {
+              "Hearts": "5+"
+            },
+            "publishedShape": {
+              "Clubs": "0-8",
+              "Diamonds": "0-8",
+              "Hearts": "5-13",
+              "Spades": "0-8"
+            },
+            "balanced": null
+          },
+          "ruleDescriptions": [
+            "7+ points",
+            "5+ ♥",
+            "5+ ♣",
+            "5+ ♦"
+          ],
+          "forcing": {
+            "oneRound": false,
+            "toGame": false,
+            "note": "Not forcing. An overcall in this family does not oblige partner to bid; the advances below are offered, not demanded, except where a response is itself marked forcingOneRound."
+          },
+          "explanation": {
+            "en": {
+              "source": "BridgeBidding.CallAnnotation attached by the engine",
+              "annotations": [
+                "Alert: Modified Cappelletti: 5+ hearts and a 5+ minor",
+                "Convention: Modified Cappelletti"
+              ],
+              "alert": "Modified Cappelletti: 5+ hearts and a 5+ minor",
+              "convention": "Modified Cappelletti"
+            },
+            "el": {
+              "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+              "engineSourced": false,
+              "reviewedByOwner": false,
+              "keyedByRole": "majorAndMinor:hearts",
+              "alert": "Modified Cappelletti: 5+ Κούπες και ένα 5+ μινέρ",
+              "short": "Δείχνει 5+ Κούπες και ένα 5+ μινέρ, το οποίο δεν κατονομάζεται. Εδώ η ονομασία που δηλώνεται είναι φυσική κατά το ήμισυ: οι Κούπες είναι πραγματικά το χρώμα της δήλωσης, ενώ το μινέρ μένει αδιευκρίνιστο ώσπου ο συνεχίζων να ρωτήσει με 2NT.",
+              "measured": "Φυσική ως προς την ονομασία που δηλώνεται, με ένα δεύτερο χρώμα που δεν κατονομάζεται. · Δείχνει Κούπες · 7+ πόντοι · μη επιτακτικό."
+            }
+          },
+          "selectedByProbeHands": [
+            "majorAndMinor:hearts"
+          ],
+          "hasResponses": true
+        },
+        {
+          "call": "2S",
+          "engineToken": "2S",
+          "role": "majorAndMinor:spades",
+          "denominationBid": "Spades",
+          "suitsShown": [
+            "Spades"
+          ],
+          "naturalness": "naturalPlusUndisclosedSuit",
+          "artificial": false,
+          "denominationIsAmbiguous": false,
+          "shows": {
+            "strength": "7+ points (no upper limit); measured in starting points; 5+ spades",
+            "pointsMin": 7,
+            "pointsMax": null,
+            "pointsMeasure": "startingPoints",
+            "promisedLengths": {
+              "Spades": "5+"
+            },
+            "publishedShape": {
+              "Clubs": "0-8",
+              "Diamonds": "0-8",
+              "Hearts": "0-8",
+              "Spades": "5-13"
+            },
+            "balanced": null
+          },
+          "ruleDescriptions": [
+            "7+ points",
+            "5+ ♠",
+            "5+ ♣",
+            "5+ ♦"
+          ],
+          "forcing": {
+            "oneRound": false,
+            "toGame": false,
+            "note": "Not forcing. An overcall in this family does not oblige partner to bid; the advances below are offered, not demanded, except where a response is itself marked forcingOneRound."
+          },
+          "explanation": {
+            "en": {
+              "source": "BridgeBidding.CallAnnotation attached by the engine",
+              "annotations": [
+                "Alert: Modified Cappelletti: 5+ spades and a 5+ minor",
+                "Convention: Modified Cappelletti"
+              ],
+              "alert": "Modified Cappelletti: 5+ spades and a 5+ minor",
+              "convention": "Modified Cappelletti"
+            },
+            "el": {
+              "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+              "engineSourced": false,
+              "reviewedByOwner": false,
+              "keyedByRole": "majorAndMinor:spades",
+              "alert": "Modified Cappelletti: 5+ Πίκες και ένα 5+ μινέρ",
+              "short": "Δείχνει 5+ Πίκες και ένα 5+ μινέρ, το οποίο δεν κατονομάζεται. Οι Πίκες είναι το φυσικό κομμάτι της δήλωσης, το μινέρ μένει αδιευκρίνιστο ώσπου ο συνεχίζων να ρωτήσει με 2NT.",
+              "measured": "Φυσική ως προς την ονομασία που δηλώνεται, με ένα δεύτερο χρώμα που δεν κατονομάζεται. · Δείχνει Πίκες · 7+ πόντοι · μη επιτακτικό."
+            }
+          },
+          "selectedByProbeHands": [
+            "majorAndMinor:spades"
+          ],
+          "hasResponses": true
+        },
+        {
+          "call": "2NT",
+          "engineToken": "2NT",
+          "role": "bothMinors",
+          "denominationBid": null,
+          "suitsShown": [
+            "Clubs",
+            "Diamonds"
+          ],
+          "naturalness": "artificial",
+          "artificial": true,
+          "denominationIsAmbiguous": false,
+          "shows": {
+            "strength": "7+ points (no upper limit); measured in starting points; 5+ clubs; 5+ diamonds",
+            "pointsMin": 7,
+            "pointsMax": null,
+            "pointsMeasure": "startingPoints",
+            "promisedLengths": {
+              "Clubs": "5+",
+              "Diamonds": "5+"
+            },
+            "publishedShape": {
+              "Clubs": "5-8",
+              "Diamonds": "5-8",
+              "Hearts": "0-3",
+              "Spades": "0-3"
+            },
+            "balanced": null
+          },
+          "ruleDescriptions": [
+            "7+ points",
+            "5+ ♣",
+            "5+ ♦"
+          ],
+          "forcing": {
+            "oneRound": false,
+            "toGame": false,
+            "note": "Not forcing. An overcall in this family does not oblige partner to bid; the advances below are offered, not demanded, except where a response is itself marked forcingOneRound."
+          },
+          "explanation": {
+            "en": {
+              "source": "BridgeBidding.CallAnnotation attached by the engine",
+              "annotations": [
+                "Alert: Modified Cappelletti: 5-5 or better in both minors",
+                "Convention: Modified Cappelletti"
+              ],
+              "alert": "Modified Cappelletti: 5-5 or better in both minors",
+              "convention": "Modified Cappelletti"
+            },
+            "el": {
+              "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+              "engineSourced": false,
+              "reviewedByOwner": false,
+              "keyedByRole": "bothMinors",
+              "alert": "Modified Cappelletti: 5-5 ή καλύτερα και στα δύο μινέρ",
+              "short": "Τεχνητή δήλωση. Δείχνει 5-5 ή καλύτερα και στα δύο μινέρ. Ο συνεχίζων διαλέγει το καλύτερο μινέρ στο επίπεδο τρία για τελικό συμβόλαιο.",
+              "measured": "Τεχνητή δήλωση. · Δείχνει Σπαθιά και Καρά · 7+ πόντοι · μη επιτακτικό."
+            }
+          },
+          "selectedByProbeHands": [
+            "bothMinors"
+          ],
+          "hasResponses": true
+        }
+      ],
+      "continuations": [
+        {
+          "key": "advancerAfterPenaltyDouble",
+          "after": "Double",
+          "seat": "advancer (partner of the overcaller)",
+          "auction": "1NT Double Pass",
+          "auctionForEngine": "1NT X Pass",
+          "purpose": "Responses to the PENALTY DOUBLE. Pass defends; a two-level suit is a weak run-out.",
+          "calls": [
+            {
+              "call": "Pass",
+              "engineToken": "Pass",
+              "shows": "5+ points",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Πάσο: παίζει άμυνα εναντίον του 1NT με Κοντρέ. Είναι η προεπιλογή με οτιδήποτε δεν είναι εντελώς αδύναμο χέρι."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2C",
+              "engineToken": "2C",
+              "shows": "0–4 points | 5+ ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Clubs"
+              ],
+              "publishedShape": {
+                "Clubs": "5-13",
+                "Diamonds": "0-8",
+                "Hearts": "0-8",
+                "Spades": "0-8"
+              },
+              "pointsMin": 0,
+              "pointsMax": 4,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Σπαθιά · 0-4 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2D",
+              "engineToken": "2D",
+              "shows": "0–4 points | 5+ ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Diamonds"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "5-13",
+                "Hearts": "0-8",
+                "Spades": "0-8"
+              },
+              "pointsMin": 0,
+              "pointsMax": 4,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Καρά · 0-4 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2H",
+              "engineToken": "2H",
+              "shows": "0–4 points | 5+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "5-13",
+                "Spades": "0-8"
+              },
+              "pointsMin": 0,
+              "pointsMax": 4,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 0-4 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2S",
+              "engineToken": "2S",
+              "shows": "0–4 points | 5+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "0-8",
+                "Spades": "5-13"
+              },
+              "pointsMin": 0,
+              "pointsMax": 4,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 0-4 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "advancerAfterBothMajors",
+          "after": "2C",
+          "seat": "advancer (partner of the overcaller)",
+          "auction": "1NT 2C Pass",
+          "auctionForEngine": "1NT 2C Pass",
+          "purpose": "Responses to the BOTH-MAJORS overcall. Note that passing promises length in the denomination partner bid - which is NOT either of the majors the call describes.",
+          "calls": [
+            {
+              "call": "Pass",
+              "engineToken": "Pass",
+              "shows": "0–9 points | 6+ ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Clubs"
+              ],
+              "publishedShape": {
+                "Clubs": "6-13",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Πάσο πάνω στη δήλωση των δύο μαζέρ: δείχνει 6+ φύλλα στην ονομασία που δηλώθηκε - η οποία ΔΕΝ είναι κανένα από τα δύο μαζέρ που περιγράφει η δήλωση."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2H",
+              "engineToken": "2H",
+              "shows": "0–9 points | 3+ ♥ | ♥ longer or equal to ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει καμία κατονομαζόμενη κατανομή · μη επιτακτικό · χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα άλλο δεν ταιριάζει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2S",
+              "engineToken": "2S",
+              "shows": "0–9 points | 3+ ♠ | ♠ longer or equal to ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει καμία κατονομαζόμενη κατανομή · μη επιτακτικό · χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα άλλο δεν ταιριάζει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2NT",
+              "engineToken": "2NT",
+              "shows": "11–12 points | balanced (balanced)",
+              "forcingOneRound": true,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {
+                "Clubs": "2-5",
+                "Diamonds": "2-5",
+                "Hearts": "2-5",
+                "Spades": "2-5"
+              },
+              "pointsMin": 11,
+              "pointsMax": 12,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "Convention: game invitation, partner chooses the major"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Ισορροπημένο προσκλητικό για Μανς: ζητά από τον παρεμβαίνοντα να διαλέξει μαζέρ. Επιτακτικό για έναν γύρο, γιατί ένα προσκλητικό που ο σύντροφος θα μπορούσε να περάσει θα άφηνε το ζευγάρι στο 2NT ενώ υπάρχει γνωστή συμφωνία 5-5 σε μαζέρ δίπλα του."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3H",
+              "engineToken": "3H",
+              "shows": "10–12 points | 4+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-9",
+                "Diamonds": "0-9",
+                "Hearts": "4-13",
+                "Spades": "0-9"
+              },
+              "pointsMin": 10,
+              "pointsMax": 12,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 10-12 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3S",
+              "engineToken": "3S",
+              "shows": "10–12 points | 4+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-9",
+                "Diamonds": "0-9",
+                "Hearts": "0-9",
+                "Spades": "4-13"
+              },
+              "pointsMin": 10,
+              "pointsMax": 12,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 10-12 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "4H",
+              "engineToken": "4H",
+              "shows": "25+ pair points | 3+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "3-13",
+                "Spades": "0-10"
+              },
+              "pointsMin": 0,
+              "pointsMax": 33,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 0-33 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "4S",
+              "engineToken": "4S",
+              "shows": "25+ pair points | 3+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "0-10",
+                "Spades": "3-13"
+              },
+              "pointsMin": 0,
+              "pointsMax": 33,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 0-33 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "advancerAfterOneSuited",
+          "after": "2D",
+          "seat": "advancer (partner of the overcaller)",
+          "auction": "1NT 2D Pass",
+          "auctionForEngine": "1NT 2D Pass",
+          "purpose": "Responses to the ONE-LONG-SUIT overcall. The relay ask is 2H; it is forcing one round and obliges the overcaller to name the suit. Passing the overcall shows length in the denomination actually bid and asks partner to correct if that is not their suit.",
+          "calls": [
+            {
+              "call": "Pass",
+              "engineToken": "Pass",
+              "shows": "0–9 points | 6+ ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Diamonds"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "6-13",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "Convention: Cappelletti"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Πάσο πάνω στη δήλωση ενός μακρού χρώματος: δείχνει 6+ φύλλα στην ονομασία που δηλώθηκε και ζητά από τον παρεμβαίνοντα να διορθώσει στο δικό του χρώμα αν είναι διαφορετικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2H",
+              "engineToken": "2H",
+              "shows": "no hand requirement: this is the rung that always answers",
+              "forcingOneRound": true,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "Convention: relay ask for partner's suit"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Ρελέ: ερώτημα για το χρώμα του παρεμβαίνοντα. Επιτακτικό για έναν γύρο, χωρίς δική του απαίτηση σε φύλλα - είναι το σκαλοπάτι που απαντά πάντα."
+                }
+              },
+              "isRelayAsk": true,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2S",
+              "engineToken": "2S",
+              "shows": "0–10 points | 5+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "0-8",
+                "Spades": "5-13"
+              },
+              "pointsMin": 0,
+              "pointsMax": 10,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 0-10 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2NT",
+              "engineToken": "2NT",
+              "shows": "11–12 points | balanced (balanced)",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {
+                "Clubs": "2-5",
+                "Diamonds": "2-5",
+                "Hearts": "2-5",
+                "Spades": "2-5"
+              },
+              "pointsMin": 11,
+              "pointsMax": 12,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει καμία κατονομαζόμενη κατανομή · 11-12 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "advancerAfterHeartsAndMinor",
+          "after": "2H",
+          "seat": "advancer (partner of the overcaller)",
+          "auction": "1NT 2H Pass",
+          "auctionForEngine": "1NT 2H Pass",
+          "purpose": "Responses to a MAJOR-AND-A-MINOR overcall. 2NT asks for the minor and is forcing one round.",
+          "calls": [
+            {
+              "call": "Pass",
+              "engineToken": "Pass",
+              "shows": "0–9 points | 3+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "3-13",
+                "Spades": "0-10"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Πάσο · 0-9 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2S",
+              "engineToken": "2S",
+              "shows": "0–10 points | 5+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "0-8",
+                "Spades": "5-13"
+              },
+              "pointsMin": 0,
+              "pointsMax": 10,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 0-10 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2NT",
+              "engineToken": "2NT",
+              "shows": "no hand requirement: this is the rung that always answers",
+              "forcingOneRound": true,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "Convention: ask for partner's minor"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Ερώτημα για το μινέρ. Επιτακτικό για έναν γύρο, οπότε ο παρεμβαίνων υποχρεούται να το κατονομάσει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": true
+            },
+            {
+              "call": "3C",
+              "engineToken": "3C",
+              "shows": "0–9 points | 6+ ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Clubs"
+              ],
+              "publishedShape": {
+                "Clubs": "6-13",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Σπαθιά · 0-9 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3D",
+              "engineToken": "3D",
+              "shows": "0–9 points | 6+ ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Diamonds"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "6-13",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Καρά · 0-9 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3H",
+              "engineToken": "3H",
+              "shows": "10–12 points | 3+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "3-13",
+                "Spades": "0-10"
+              },
+              "pointsMin": 10,
+              "pointsMax": 12,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 10-12 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "4H",
+              "engineToken": "4H",
+              "shows": "25+ pair points | 3+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "3-13",
+                "Spades": "0-10"
+              },
+              "pointsMin": 0,
+              "pointsMax": 33,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 0-33 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "advancerAfterSpadesAndMinor",
+          "after": "2S",
+          "seat": "advancer (partner of the overcaller)",
+          "auction": "1NT 2S Pass",
+          "auctionForEngine": "1NT 2S Pass",
+          "purpose": "Responses to a MAJOR-AND-A-MINOR overcall. 2NT asks for the minor and is forcing one round.",
+          "calls": [
+            {
+              "call": "Pass",
+              "engineToken": "Pass",
+              "shows": "0–9 points | 3+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "0-10",
+                "Spades": "3-13"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Πάσο · 0-9 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2NT",
+              "engineToken": "2NT",
+              "shows": "no hand requirement: this is the rung that always answers",
+              "forcingOneRound": true,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "Convention: ask for partner's minor"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Ερώτημα για το μινέρ. Επιτακτικό για έναν γύρο, οπότε ο παρεμβαίνων υποχρεούται να το κατονομάσει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": true
+            },
+            {
+              "call": "3C",
+              "engineToken": "3C",
+              "shows": "0–9 points | 6+ ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Clubs"
+              ],
+              "publishedShape": {
+                "Clubs": "6-13",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Σπαθιά · 0-9 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3D",
+              "engineToken": "3D",
+              "shows": "0–9 points | 6+ ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Diamonds"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "6-13",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": 0,
+              "pointsMax": 9,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Καρά · 0-9 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3H",
+              "engineToken": "3H",
+              "shows": "0–10 points | 5+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "5-13",
+                "Spades": "0-8"
+              },
+              "pointsMin": 0,
+              "pointsMax": 10,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 0-10 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3S",
+              "engineToken": "3S",
+              "shows": "10–12 points | 3+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "0-10",
+                "Spades": "3-13"
+              },
+              "pointsMin": 10,
+              "pointsMax": 12,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 10-12 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "4S",
+              "engineToken": "4S",
+              "shows": "25+ pair points | 3+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-10",
+                "Diamonds": "0-10",
+                "Hearts": "0-10",
+                "Spades": "3-13"
+              },
+              "pointsMin": 0,
+              "pointsMax": 33,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 0-33 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "advancerAfterBothMinors",
+          "after": "2NT",
+          "seat": "advancer (partner of the overcaller)",
+          "auction": "1NT 2NT Pass",
+          "auctionForEngine": "1NT 2NT Pass",
+          "purpose": "Responses to the BOTH-MINORS overcall.",
+          "calls": [
+            {
+              "call": "3C",
+              "engineToken": "3C",
+              "shows": "2+ ♣ | ♣ longer or equal to ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {
+                "Clubs": "2-13",
+                "Diamonds": "0-11",
+                "Hearts": "0-11",
+                "Spades": "0-11"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει καμία κατονομαζόμενη κατανομή · μη επιτακτικό · χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα άλλο δεν ταιριάζει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3D",
+              "engineToken": "3D",
+              "shows": "2+ ♦ | ♦ longer or equal to ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {
+                "Clubs": "0-11",
+                "Diamonds": "2-13",
+                "Hearts": "0-11",
+                "Spades": "0-11"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει καμία κατονομαζόμενη κατανομή · μη επιτακτικό · χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα άλλο δεν ταιριάζει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3H",
+              "engineToken": "3H",
+              "shows": "0–10 points | 6+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "0-7",
+                "Hearts": "6-13",
+                "Spades": "0-7"
+              },
+              "pointsMin": 0,
+              "pointsMax": 10,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · 0-10 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3S",
+              "engineToken": "3S",
+              "shows": "0–10 points | 6+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "6-13"
+              },
+              "pointsMin": 0,
+              "pointsMax": 10,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · 0-10 πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "4C",
+              "engineToken": "4C",
+              "shows": "11+ points | 4+ ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Clubs"
+              ],
+              "publishedShape": {
+                "Clubs": "4-13",
+                "Diamonds": "0-9",
+                "Hearts": "0-9",
+                "Spades": "0-9"
+              },
+              "pointsMin": 11,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Σπαθιά · 11+ πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "4D",
+              "engineToken": "4D",
+              "shows": "11+ points | 4+ ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Diamonds"
+              ],
+              "publishedShape": {
+                "Clubs": "0-9",
+                "Diamonds": "4-13",
+                "Hearts": "0-9",
+                "Spades": "0-9"
+              },
+              "pointsMin": 11,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Καρά · 11+ πόντοι · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "overcallerRelayAnswer",
+          "after": "2D then the 2H relay",
+          "seat": "overcaller",
+          "auction": "1NT 2D Pass 2H Pass",
+          "auctionForEngine": "1NT 2D Pass 2H Pass",
+          "purpose": "The overcaller names the six-card suit in answer to the relay. The suit comes from the hand, not from the bid - this is the point of the convention.",
+          "calls": [
+            {
+              "call": "Pass",
+              "engineToken": "Pass",
+              "shows": "PASS of the 2H relay shows HEARTS. The one-suited bid is 2D, so its cheapest relay is 2H - above hearts - and there is no room to name hearts. Measured: a hand holding oneLongSuit:hearts answers the relay with Pass.",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "probe oneLongSuit:hearts (632.AQJ987.54.43) -> Pass"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Πάσο στο ρελέ: δείχνει Κούπες. Στην Modified Cappelletti η δήλωση ενός μακρού χρώματος είναι το 2D, οπότε το φθηνότερο ρελέ είναι το 2H - πάνω από τις Κούπες - και δεν υπάρχει χώρος να κατονομαστούν."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2S",
+              "engineToken": "2S",
+              "shows": "named in answer to the relay by a hand holding spades",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "6-13"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "probe oneLongSuit:spades (AQJ987.62.54.432) -> 2S"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3C",
+              "engineToken": "3C",
+              "shows": "named in answer to the relay by a hand holding clubs",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Clubs"
+              ],
+              "publishedShape": {
+                "Clubs": "6-13",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "probe oneLongSuit:clubs (62.543.3.AKQJ987) -> 3C"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Σπαθιά · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3D",
+              "engineToken": "3D",
+              "shows": "named in answer to the relay by a hand holding diamonds",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Diamonds"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "6-13",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": [
+                    "probe oneLongSuit:diamonds (62.543.AKQJ987.3) -> 3D"
+                  ]
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Καρά · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "overcallerCorrectionAfterPass",
+          "after": "2D passed by partner, then reopened by the opponents",
+          "seat": "overcaller",
+          "auction": "1NT 2D Pass Pass Double",
+          "auctionForEngine": "1NT 2D Pass Pass X",
+          "purpose": "The overcaller's correction after partner passed the one-suited bid. Partner's pass promised length in the denomination WE bid; if that is not our suit we must say so, which is the whole reason the bid is artificial.",
+          "calls": [
+            {
+              "call": "Pass",
+              "engineToken": "Pass",
+              "shows": "6+ ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Πάσο · μη επιτακτικό · χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα άλλο δεν ταιριάζει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2H",
+              "engineToken": "2H",
+              "shows": "6+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "0-7",
+                "Hearts": "6-13",
+                "Spades": "0-7"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Κούπες · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "2S",
+              "engineToken": "2S",
+              "shows": "6+ ♠",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Spades"
+              ],
+              "publishedShape": {
+                "Clubs": "0-7",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "6-13"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Πίκες · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3C",
+              "engineToken": "3C",
+              "shows": "6+ ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Clubs"
+              ],
+              "publishedShape": {
+                "Clubs": "6-13",
+                "Diamonds": "0-7",
+                "Hearts": "0-7",
+                "Spades": "0-7"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει Σπαθιά · μη επιτακτικό."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "overcallerMinorAskAnswer",
+          "after": "2H (hearts and a minor) then the 2NT minor-suit ask",
+          "seat": "overcaller",
+          "auction": "1NT 2H Pass 2NT Pass",
+          "auctionForEngine": "1NT 2H Pass 2NT Pass",
+          "purpose": "The overcaller names the minor in answer to the 2NT ask. The ask is forcing one round, so this position must always produce a call.",
+          "calls": [
+            {
+              "call": "3C",
+              "engineToken": "3C",
+              "shows": "5+ ♣ | ♣ longer or equal to ♦",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει καμία κατονομαζόμενη κατανομή · μη επιτακτικό · χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα άλλο δεν ταιριάζει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "3D",
+              "engineToken": "3D",
+              "shows": "5+ ♦ | ♦ longer or equal to ♣",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [],
+              "publishedShape": {},
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Δείχνει καμία κατονομαζόμενη κατανομή · μη επιτακτικό · χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα άλλο δεν ταιριάζει."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        },
+        {
+          "key": "overcallerMajorInviteAnswer",
+          "after": "2C (both majors) then the 2NT balanced game invitation",
+          "seat": "overcaller",
+          "auction": "1NT 2C Pass 2NT Pass",
+          "auctionForEngine": "1NT 2C Pass 2NT Pass",
+          "purpose": "The overcaller answers partner's balanced game invitation: sign off in 3H on a minimum, accept in 4H on a maximum. Only hearts is offered, because the both-majors overcall is unreachable with a six-card major - the one-suited rung for that suit is declared first and always wins - so this position is always exactly 5-5.",
+          "calls": [
+            {
+              "call": "3H",
+              "engineToken": "3H",
+              "shows": "7–12 HCP | 5+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "5-13",
+                "Spades": "0-8"
+              },
+              "pointsMin": null,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Άρνηση του προσκλητικού: ελάχιστος παρεμβαίνων, 7-12 HCP, με πέντε Κούπες."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            },
+            {
+              "call": "4H",
+              "engineToken": "4H",
+              "shows": "13+ HCP | 5+ ♥",
+              "forcingOneRound": false,
+              "forcingToGame": false,
+              "suitsShown": [
+                "Hearts"
+              ],
+              "publishedShape": {
+                "Clubs": "0-8",
+                "Diamonds": "0-8",
+                "Hearts": "5-13",
+                "Spades": "0-8"
+              },
+              "pointsMin": 13,
+              "pointsMax": null,
+              "explanation": {
+                "en": {
+                  "source": "BridgeBidding.CallAnnotation attached by the engine",
+                  "annotations": []
+                },
+                "el": {
+                  "source": "NEW COPY - not engine-sourced, requires owner review (see greekCopyProvenance)",
+                  "engineSourced": false,
+                  "reviewedByOwner": false,
+                  "short": "Αποδοχή του προσκλητικού: μέγιστος παρεμβαίνων, 13+ HCP, με πέντε Κούπες."
+                }
+              },
+              "isRelayAsk": false,
+              "isMinorSuitAsk": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "unsupported": {
+    "cappellettiFamily": {
+      "support": "partial",
+      "meaning": "'partial' does NOT mean unselectable. Every position still returns a legal call; the positions listed below fall through to the generic competitive ladder and must not be presented to a user as part of the convention.",
+      "gaps": [
+        "a passed hand: the trigger requires the seat's first non-pass call, so a hand that opened with Pass falls through to the natural overcall ladder",
+        "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger",
+        "any opponent interference over our Cappelletti bid other than a Pass",
+        "Lebensohl-style distinctions, a 3-level ask after the both-majors bid, slam exploration after a Cappelletti overcall, and a run-out by a strong advancer",
+        "Cappelletti over a 1NT opening that has been doubled or redoubled"
+      ]
+    },
+    "precisionClubSystem": {
+      "support": "partial",
+      "source": "BridgeBidding.PrecisionClub.ReportedGaps - the names the fall-through can actually attach to a call",
+      "reportedGaps": [
+        "responses to the Precision 1NT opening (13-15)",
+        "any auction after the opponents intervene over a limited or weak Precision opening",
+        "any auction after the opponents intervene over opener's rebid following the 1C negative",
+        "slam exploration after the strong artificial 1C (no control bids, no key-card asks, no ask-bid structure)",
+        "the 2C/2D waiting or three-suited positive responses used by some Precision variants",
+        "opener's rebid at the three level other than 3NT (no jump shifts, no splinters)",
+        "responder's third and later calls after opener's rebid over the 1C negative",
+        "responder's second and later calls after a limited or weak Precision opening",
+        "opener's third and later calls after a limited or weak Precision opening",
+        "a redouble by responder, and any meaning for the opponents' double of 1C beyond the negative-double interference structure",
+        "a position this Precision variant does not define"
+      ],
+      "reportedGapCount": 11,
+      "interaction": "Precision Club shares its defence to an opponent's opening with the standard system, so a partnership may configure PrecisionClub AND one Cappelletti variant: it gets Precision openings and Cappelletti defence over the opponents' 1NT."
+    }
+  },
+  "greekCopyProvenance": {
+    "engineCarriesGreek": false,
+    "engineEvidence": "GET /bidding-options publishes explanations.languages = [\"en\"] and states that no Greek explanation text exists anywhere in the engine. BridgeBidding.UserText holds English strings only. Every Greek string in this document is therefore NEW COPY.",
+    "requiresOwnerReview": true,
+    "status": "DRAFT. Authored for this export as data in GreekCopy, not invented to look authoritative. It must not be shipped to Tutor or Live Coach as final copy until the owner has reviewed it.",
+    "registerMatchedAgainst": "greta-bidding-integration/src/locales/el/settings.json (read-only). Terminology reused from that file: major = 'mazer', minor = 'miner', double = 'kontr', redouble = 'rekontr', pass = 'Pas', overcall = 'paremvasi', advancer = 'synehizomenos', game = 'grem'/'mans', slam = 'slam', run-out = 'fygi', artificial = 'tehnito', suit = 'hroma', long suit = 'makry hroma', ask = 'rotima', opening = 'anoigma', rebid = 'epanadilosi'. Greek is written in the Greek alphabet in the JSON; this transliteration is only a note for reviewers.",
+    "whatIsNotTranslated": "The engine's own English alert strings are reproduced verbatim under explanation.en and are NOT translated, so a consumer can always fall back to the authoritative text."
+  }
+}

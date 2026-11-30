@@ -1,0 +1,525 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using BridgeBidding;
+using BridgeMindBidding.Api;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace BridgeMindBidding.Api.Tests;
+
+/// <summary>
+/// Pins <c>cappelletti-definitions.json</c> - the authoritative Cappelletti / Modified
+/// Cappelletti document consumed by the Greta front end - to the engine that actually bids
+/// the convention.
+///
+/// THREE independent things are asserted, because any one of them on its own can be satisfied
+/// by a document that is wrong:
+///
+///   A. BYTE PIN.  Regenerating the document must reproduce the checked-in golden copy exactly.
+///      A hand edit to the JSON reddens this; an engine change reddens it too.
+///   B. ENGINE PIN.  The role-to-denomination facts the document states are re-derived here
+///      straight from <see cref="BridgeBidding.BridgeBidder.SuggestBid"/> - not read back out
+///      of the JSON - so a document that agrees with itself but not with the engine still
+///      reddens.
+///   C. CROSS PIN.  What the JSON says is compared against what B measured.  This is the arm
+///      that catches a generator that has stopped reading the engine and started guessing.
+///
+/// To regenerate the golden copy after an intentional engine change:
+///   set BRIDGEMIND_REGENERATE_DEFINITIONS=1
+///   dotnet test Bridgit.sln --filter FullyQualifiedName~CappellettiDefinitionsExportTests
+/// </summary>
+[TestClass]
+public class CappellettiDefinitionsExportTests
+{
+    private const string Std = "Cappelletti";
+    private const string Mod = "ModifiedCappelletti";
+    private const string Sys = "TwoOverOneGameForce";
+
+    // Archetypal overcaller hands, the same measured fixtures CappellettiTests uses.
+    private const string SixSpades = "AQJ987.62.54.432";
+    private const string SixHearts = "632.AQJ987.54.43";
+    private const string SixDiamonds = "62.543.AKQJ987.3";
+    private const string SixClubs = "62.543.3.AKQJ987";
+    private const string FiveFiveMajors = "KQJ98.AQ987.5.43";
+    private const string BothMinors = "62.5.AQJ98.KQJ98";
+    private const string Neutral = "KJ98.987.5432.76";
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Bridgit.sln"))) dir = dir.Parent;
+        Assert.IsNotNull(dir, "could not locate Bridgit.sln above the test output directory");
+        return dir!.FullName;
+    }
+
+    private static string GoldenPath() =>
+        Path.Combine(RepoRoot(), "BridgeMindBidding.Api", CappellettiDefinitions.GoldenFileName);
+
+    private static string Deal(int seat, string hand)
+    {
+        var slots = new[] { "-", "-", "-", "-" };
+        slots[seat - 1] = hand;
+        return $"N:{string.Join(" ", slots)}";
+    }
+
+    private static string Bid(int seat, string hand, string auction, string conventions) =>
+        global::BridgeBidding.BridgeBidder.SuggestBid(
+            Deal(seat, hand), "None", auction, Sys, Sys, conventions, conventions);
+
+    /// <summary>Overcaller's call: dealer North, East to act (position 2).</summary>
+    private static string Overcall(string hand, string conventions, string auction = "1NT") =>
+        Bid(2, hand, auction, conventions);
+
+    private static JsonDocument LoadDocument()
+    {
+        var json = CappellettiDefinitions.BuildJson();
+        // Fail loudly rather than testing a half-written document.
+        return JsonDocument.Parse(json);
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // A. The byte pin
+    // ══════════════════════════════════════════════════════════════════════════
+
+    [TestMethod]
+    public void Export_RegeneratedFromTheEngine_MatchesTheCheckedInGoldenCopy()
+    {
+        var generated = CappellettiDefinitions.BuildJson();
+        var path = GoldenPath();
+
+        if (Environment.GetEnvironmentVariable("BRIDGEMIND_REGENERATE_DEFINITIONS") == "1")
+        {
+            File.WriteAllText(path, generated, new System.Text.UTF8Encoding(false));
+            Assert.Inconclusive($"golden copy rewritten at {path}; commit it if the change was intended");
+        }
+
+        Assert.IsTrue(File.Exists(path),
+            $"the golden copy {path} is missing. Regenerate it with " +
+            "BRIDGEMIND_REGENERATE_DEFINITIONS=1.");
+
+        // Compare after normalising line endings only: the generator emits LF, and a Windows
+        // checkout with core.autocrlf may store CRLF. Content must otherwise be identical.
+        var golden = File.ReadAllText(path).Replace("\r\n", "\n");
+        Assert.AreEqual(golden, generated,
+            "cappelletti-definitions.json has drifted from what the engine now produces. If the " +
+            "engine change was intended, regenerate the golden copy; if it was not, the engine " +
+            "regressed. Do not hand-edit the JSON.");
+    }
+
+    [TestMethod]
+    public void Export_IsValidJsonAndCarriesTheSchemaVersion()
+    {
+        using var doc = LoadDocument();
+        Assert.AreEqual("bridgemind.cappelletti-definitions", doc.RootElement.GetProperty("document").GetString());
+        Assert.AreEqual(CappellettiDefinitions.SchemaVersion, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.IsFalse(doc.RootElement.GetProperty("generatedFrom").GetProperty("handWritten").GetBoolean(),
+            "the document claims to be hand-written; it must be generated");
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // B. Engine pins - measured here, independently of the document
+    // ══════════════════════════════════════════════════════════════════════════
+
+    [TestMethod]
+    public void Engine_Standard_TwoClubIsTheOneSuitedBidAndTwoDiamondShowsBothMajors()
+    {
+        Assert.AreEqual("2C", Overcall(SixSpades, Std), "standard: six spades must be shown by 2C");
+        Assert.AreEqual("2C", Overcall(SixHearts, Std), "standard: six hearts must be shown by 2C");
+        Assert.AreEqual("2C", Overcall(SixDiamonds, Std), "standard: six diamonds must be shown by 2C");
+        Assert.AreEqual("2C", Overcall(SixClubs, Std), "standard: six clubs must be shown by 2C");
+        Assert.AreEqual("2D", Overcall(FiveFiveMajors, Std), "standard: 5-5 majors must be shown by 2D");
+        Assert.AreEqual("2NT", Overcall(BothMinors, Std), "standard: 5-5 minors must be shown by 2NT");
+    }
+
+    [TestMethod]
+    public void Engine_Modified_TwoClubShowsBothMajorsAndTwoDiamondIsTheOneSuitedBid()
+    {
+        Assert.AreEqual("2C", Overcall(FiveFiveMajors, Mod), "modified: 5-5 majors must be shown by 2C");
+        Assert.AreEqual("2D", Overcall(SixSpades, Mod), "modified: six spades must be shown by 2D");
+        Assert.AreEqual("2D", Overcall(SixHearts, Mod), "modified: six hearts must be shown by 2D");
+        Assert.AreEqual("2D", Overcall(SixDiamonds, Mod), "modified: six diamonds must be shown by 2D");
+        Assert.AreEqual("2D", Overcall(SixClubs, Mod), "modified: six clubs must be shown by 2D");
+        Assert.AreEqual("2NT", Overcall(BothMinors, Mod), "modified: 5-5 minors stay at 2NT");
+    }
+
+    /// <summary>
+    /// The exact misreading this document exists to prevent: a Modified 2D is NOT a natural
+    /// diamond overcall.  Proven two ways - the same diamond-suited hand bids 2D under BOTH
+    /// variants while the meaning differs, and the engine publishes no diamond length at all.
+    /// </summary>
+    [TestMethod]
+    public void Engine_ModifiedTwoDiamondIsArtificialAndPublishesNoDiamonds()
+    {
+        // A hand with a real six-card diamond suit still bids 2D under the modified treatment,
+        // but so does a hand with six clubs: the denomination carries no suit information.
+        Assert.AreEqual("2D", Overcall(SixDiamonds, Mod));
+        Assert.AreEqual("2D", Overcall(SixClubs, Mod));
+        Assert.AreEqual("2D", Overcall(SixSpades, Mod));
+
+        var shown = PublishedShape(Mod, "2D");
+        Assert.IsNull(PromisedLength(shown, Suit.Diamonds),
+            "the engine promises diamond length for the modified 2D - it would be a natural overcall");
+        CollectionAssert.Contains(shown.RoleProbeCalls, "2D",
+            "no probe hand produced 2D, so the call was not reachable to measure");
+    }
+
+    /// <summary>
+    /// Standard 2D DOES promise both majors, which is the other half of the distinction: the
+    /// same denomination promises a shape under one variant and nothing under the other.
+    /// </summary>
+    [TestMethod]
+    public void Engine_StandardTwoDiamondPublishesBothMajors()
+    {
+        var shown = PublishedShape(Std, "2D");
+        Assert.AreEqual(5, PromisedLength(shown, Suit.Hearts), "standard 2D must promise 5+ hearts");
+        Assert.AreEqual(5, PromisedLength(shown, Suit.Spades), "standard 2D must promise 5+ spades");
+        Assert.IsNull(PromisedLength(shown, Suit.Diamonds), "standard 2D must not promise any diamond length");
+    }
+
+    /// <summary>
+    /// The published shape carries two different kinds of entry and this test must not confuse
+    /// them: a PROMISE of length (5+ hearts) and a BOUND derived by HandSummary.TrimShape()
+    /// (at most 3 clubs once 10 cards are accounted for elsewhere).  A bound is not a promise,
+    /// so a suit counts as shown only when its published minimum is a real length.  Three is
+    /// the floor because the balanced constraint publishes 2-5 in every suit.
+    /// </summary>
+    private static int? PromisedLength(Published shown, Suit suit)
+    {
+        var shape = shown.Suits[suit];
+        if (shape == null) return null;
+        return shape.Value.Min >= 3 ? shape.Value.Min : (int?)null;
+    }
+
+    [TestMethod]
+    public void Engine_StandardTwoClubPublishesNoSuitBecauseItIsAmbiguous()
+    {
+        var shown = PublishedShape(Std, "2C");
+        foreach (var suit in Card.Suits)
+        {
+            Assert.IsNull(shown.Suits[suit],
+                $"the one-suited 2C published {suit}; the four rules behind it must intersect to nothing");
+        }
+    }
+
+    [TestMethod]
+    public void Engine_ModifiedRelayIsTwoHeartsAndIsPassedWithHearts()
+    {
+        // The modified one-suited bid is 2D, so the cheapest relay is 2H - above hearts.
+        Assert.AreEqual("Pass", Bid(2, SixHearts, "1NT 2D Pass 2H Pass", Mod),
+            "modified: a hand holding six hearts must PASS the 2H relay, because there is no room to name it");
+        Assert.AreEqual("2S", Bid(2, SixSpades, "1NT 2D Pass 2H Pass", Mod),
+            "modified: six spades must be named above the 2H relay");
+        Assert.AreEqual("3C", Bid(2, SixClubs, "1NT 2D Pass 2H Pass", Mod),
+            "modified: six clubs must be named above the 2H relay");
+    }
+
+    [TestMethod]
+    public void Engine_StandardRelayIsTwoDiamondsAndIsNeverPassed()
+    {
+        foreach (var (hand, expected) in new[]
+        {
+            (SixSpades, "2S"), (SixHearts, "2H"), (SixDiamonds, "3D"), (SixClubs, "3C"),
+        })
+        {
+            Assert.AreEqual(expected, Bid(2, hand, "1NT 2C Pass 2D Pass", Std),
+                "standard: every suit can be named above the 2D relay, so the relay is never passed");
+        }
+    }
+
+    [TestMethod]
+    public void Engine_TheTwoVariantsCannotBothBeConfigured()
+    {
+        Assert.ThrowsException<ArgumentException>(() => ConventionSet.Parse("Cappelletti,ModifiedCappelletti"));
+        Assert.ThrowsException<ArgumentException>(() => new ConventionSet(true, true));
+        CollectionAssert.Contains(
+            BiddingIdentifiers.IncompatibleWith(Std).ToList(), Mod);
+        CollectionAssert.Contains(
+            BiddingIdentifiers.IncompatibleWith(Mod).ToList(), Std);
+    }
+
+    [TestMethod]
+    public void Engine_AliasesCollapseOntoStandardAndNeverOntoModified()
+    {
+        Assert.AreEqual(Std, BiddingIdentifiers.CanonicalConvention("Hamilton"));
+        Assert.AreEqual(Std, BiddingIdentifiers.CanonicalConvention("cappelletti"));
+        Assert.AreEqual(Mod, BiddingIdentifiers.CanonicalConvention("MODIFIEDCAPPELLETTI"));
+        Assert.IsNull(BiddingIdentifiers.CanonicalConvention("CappellettiModified"),
+            "an unknown token must not resolve to either variant");
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // C. Cross pins - the document must say what the engine does
+    // ══════════════════════════════════════════════════════════════════════════
+
+    [TestMethod]
+    public void Document_RoleVersusDenominationMatrix_AgreesWithTheEngine()
+    {
+        using var doc = LoadDocument();
+        var matrix = doc.RootElement.GetProperty("roleVersusDenomination").GetProperty("roles");
+
+        var expected = new Dictionary<string, (string Std, string Mod, bool Swapped)>(StringComparer.Ordinal)
+        {
+            ["oneLongSuit"] = (Overcall(SixSpades, Std), Overcall(SixSpades, Mod), true),
+            ["bothMajors"] = (Overcall(FiveFiveMajors, Std), Overcall(FiveFiveMajors, Mod), true),
+            ["bothMinors"] = (Overcall(BothMinors, Std), Overcall(BothMinors, Mod), false),
+        };
+
+        foreach (var row in matrix.EnumerateArray())
+        {
+            var role = row.GetProperty("role").GetString()!;
+            if (!expected.TryGetValue(role, out var want)) continue;
+            Assert.AreEqual(want.Std, row.GetProperty("standard").GetString(), $"standard {role}");
+            Assert.AreEqual(want.Mod, row.GetProperty("modified").GetString(), $"modified {role}");
+            Assert.AreEqual(want.Swapped, row.GetProperty("swappedBetweenVariants").GetBoolean(),
+                $"the swap flag for {role} does not match the measured denominations");
+        }
+
+        // The two roles that MUST differ between variants are present and differ.
+        var oneSuited = matrix.EnumerateArray().Single(r => r.GetProperty("role").GetString() == "oneLongSuit");
+        Assert.AreNotEqual(oneSuited.GetProperty("standard").GetString(),
+                           oneSuited.GetProperty("modified").GetString(),
+                           "the document no longer distinguishes the variants' one-suited bid");
+    }
+
+    [TestMethod]
+    public void Document_EncodesTheModifiedTwoDiamondAsArtificialWithNoSuitShown()
+    {
+        using var doc = LoadDocument();
+        var call = FindCall(doc, Mod, "2D");
+
+        Assert.AreEqual("artificial", call.GetProperty("naturalness").GetString());
+        Assert.IsTrue(call.GetProperty("artificial").GetBoolean());
+        Assert.AreEqual(0, call.GetProperty("suitsShown").GetArrayLength(),
+            "the modified 2D must publish no suit: it is the ambiguous one-suited bid");
+        Assert.AreEqual("oneLongSuit", call.GetProperty("role").GetString());
+        Assert.IsTrue(call.GetProperty("denominationIsAmbiguous").GetBoolean());
+    }
+
+    [TestMethod]
+    public void Document_EncodesTheStandardTwoDiamondAsArtificialShowingBothMajors()
+    {
+        using var doc = LoadDocument();
+        var call = FindCall(doc, Std, "2D");
+
+        Assert.AreEqual("artificial", call.GetProperty("naturalness").GetString());
+        Assert.AreEqual("bothMajors", call.GetProperty("role").GetString());
+        var suits = call.GetProperty("suitsShown").EnumerateArray().Select(e => e.GetString()).ToList();
+        CollectionAssert.AreEquivalent(new List<string> { "Hearts", "Spades" }, suits);
+    }
+
+    [TestMethod]
+    public void Document_EncodesTheStandardTwoClubAsArtificialAndAmbiguous()
+    {
+        using var doc = LoadDocument();
+        var call = FindCall(doc, Std, "2C");
+        Assert.AreEqual("oneLongSuit", call.GetProperty("role").GetString());
+        Assert.AreEqual("artificial", call.GetProperty("naturalness").GetString());
+        Assert.IsTrue(call.GetProperty("denominationIsAmbiguous").GetBoolean());
+        Assert.AreEqual(0, call.GetProperty("suitsShown").GetArrayLength());
+    }
+
+    [TestMethod]
+    public void Document_EncodesTheModifiedTwoClubAsShowingBothMajors()
+    {
+        using var doc = LoadDocument();
+        var call = FindCall(doc, Mod, "2C");
+        Assert.AreEqual("bothMajors", call.GetProperty("role").GetString());
+        Assert.AreEqual("artificial", call.GetProperty("naturalness").GetString());
+        var suits = call.GetProperty("suitsShown").EnumerateArray().Select(e => e.GetString()).ToList();
+        CollectionAssert.AreEquivalent(new List<string> { "Hearts", "Spades" }, suits);
+    }
+
+    /// <summary>
+    /// The defining continuation of the Modified variant, pinned in the document.
+    /// </summary>
+    [TestMethod]
+    public void Document_EncodesTheModifiedRelayPassAsShowingHearts()
+    {
+        using var doc = LoadDocument();
+        var block = FindContinuation(doc, Mod, "overcallerRelayAnswer");
+        var pass = block.GetProperty("calls").EnumerateArray().Single(c => c.GetProperty("call").GetString() == "Pass");
+        StringAssert.Contains(pass.GetProperty("shows").GetString(), "shows HEARTS");
+
+        var defining = doc.RootElement.GetProperty("roleVersusDenomination").GetProperty("definingDetails");
+        Assert.AreEqual("Pass", defining.GetProperty("modifiedRelayPassedWithHearts").GetString());
+        Assert.AreEqual("2H", defining.GetProperty("modifiedRelay").GetString());
+        Assert.AreEqual("2D", defining.GetProperty("standardRelay").GetString());
+        Assert.AreNotEqual("Pass", defining.GetProperty("standardRelayPassedWithHearts").GetString(),
+            "the standard relay is below every suit, so it is never passed");
+    }
+
+    [TestMethod]
+    public void Document_RegistryValuesAreVerbatimFromTheEngine()
+    {
+        using var doc = LoadDocument();
+        foreach (var id in new[] { Std, Mod })
+        {
+            var v = doc.RootElement.GetProperty("variants").EnumerateArray()
+                        .Single(e => e.GetProperty("id").GetString() == id);
+            var registry = v.GetProperty("registry");
+
+            Assert.AreEqual(BiddingIdentifiers.SupportForConvention(id).ToString().ToLowerInvariant(),
+                            registry.GetProperty("support").GetString(), $"{id} support");
+
+            var incompatible = registry.GetProperty("incompatibleWith").EnumerateArray()
+                                         .Select(e => e.GetString()).ToList();
+            CollectionAssert.AreEquivalent(BiddingIdentifiers.IncompatibleWith(id).ToList(), incompatible,
+                                           $"{id} incompatibleWith");
+
+            var gaps = registry.GetProperty("unsupportedContinuations").EnumerateArray()
+                                .Select(e => e.GetString()).ToList();
+            CollectionAssert.AreEqual(
+                BiddingIdentifiers.UnsupportedContinuationsForConvention(id).ToList(), gaps,
+                $"{id} unsupportedContinuations must be the registry list verbatim, in order");
+
+            var aliases = registry.GetProperty("aliases").EnumerateArray().Select(e => e.GetString()).ToList();
+            CollectionAssert.AreEquivalent(BiddingIdentifiers.AliasesForConvention(id).ToList(), aliases,
+                                           $"{id} aliases");
+        }
+    }
+
+    [TestMethod]
+    public void Document_PrecisionReportedGapsAreVerbatimFromTheEngine()
+    {
+        using var doc = LoadDocument();
+        var gaps = doc.RootElement.GetProperty("unsupported").GetProperty("precisionClubSystem")
+                      .GetProperty("reportedGaps").EnumerateArray().Select(e => e.GetString()).ToList();
+        CollectionAssert.AreEqual(PrecisionClub.ReportedGaps.ToList(), gaps,
+            "the exported Precision gap list must be PrecisionClub.ReportedGaps verbatim, in order");
+        Assert.AreEqual(PrecisionClub.ReportedGaps.Length,
+            doc.RootElement.GetProperty("unsupported").GetProperty("precisionClubSystem")
+               .GetProperty("reportedGapCount").GetInt32());
+    }
+
+    [TestMethod]
+    public void Document_ExplanationsCarryBothLanguagesWithHonestProvenance()
+    {
+        using var doc = LoadDocument();
+        foreach (var id in new[] { Std, Mod })
+        {
+            foreach (var call in CallsOf(doc, id))
+            {
+                var explanation = call.GetProperty("explanation");
+
+                var en = explanation.GetProperty("en");
+                Assert.IsTrue(en.GetProperty("annotations").GetArrayLength() > 0,
+                    $"{id} {call.GetProperty("call").GetString()} carries no engine annotation text");
+
+                var el = explanation.GetProperty("el");
+                Assert.IsFalse(el.GetProperty("engineSourced").GetBoolean(),
+                    "Greek claims to be engine-sourced; the engine carries no Greek");
+                Assert.IsFalse(el.GetProperty("reviewedByOwner").GetBoolean(),
+                    "Greek claims owner review that has not happened");
+                Assert.IsFalse(string.IsNullOrWhiteSpace(el.GetProperty("short").GetString()),
+                    $"{id} {call.GetProperty("call").GetString()} has empty Greek copy");
+                Assert.AreEqual(el.GetProperty("keyedByRole").GetString(), call.GetProperty("role").GetString(),
+                    "Greek must be keyed by the measured role, not by the denomination");
+            }
+        }
+
+        var provenance = doc.RootElement.GetProperty("greekCopyProvenance");
+        Assert.IsFalse(provenance.GetProperty("engineCarriesGreek").GetBoolean());
+        Assert.IsTrue(provenance.GetProperty("requiresOwnerReview").GetBoolean());
+    }
+
+    [TestMethod]
+    public void Document_VariantDiscriminatorForbidsApplyingSemanticsWithoutIt()
+    {
+        using var doc = LoadDocument();
+        var disc = doc.RootElement.GetProperty("variantDiscriminator");
+        Assert.IsTrue(disc.GetProperty("requiredBeforeApplyingSemantics").GetBoolean());
+        Assert.AreEqual("conventionsNS / conventionsEW on POST /suggest-bid",
+                        disc.GetProperty("requestField").GetString());
+
+        var ids = disc.GetProperty("canonicalValues").EnumerateArray()
+                      .Select(e => e.GetProperty("id").GetString()).ToList();
+        CollectionAssert.AreEquivalent(new List<string> { Std, Mod }, ids);
+    }
+
+    [TestMethod]
+    public void Document_EveryFamilyCallIsDescribedForBothVariants()
+    {
+        using var doc = LoadDocument();
+        foreach (var id in new[] { Std, Mod })
+        {
+            var names = CallsOf(doc, id).Select(c => c.GetProperty("call").GetString()).ToList();
+            foreach (var expected in new[] { "Double", "2C", "2D", "2H", "2S", "2NT" })
+            {
+                CollectionAssert.Contains(names, expected, $"{id} is missing {expected}");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void Document_EveryOvercallCarriesResponsesAndTheRelayAndMinorAskAreNamed()
+    {
+        using var doc = LoadDocument();
+        foreach (var id in new[] { Std, Mod })
+        {
+            foreach (var call in CallsOf(doc, id))
+            {
+                Assert.IsTrue(call.GetProperty("hasResponses").GetBoolean(),
+                    $"{id} {call.GetProperty("call").GetString()} has no continuation factory registered");
+            }
+
+            var blocks = doc.RootElement.GetProperty("variants").EnumerateArray()
+                             .Single(v => v.GetProperty("id").GetString() == id)
+                             .GetProperty("continuations");
+            var allCalls = blocks.EnumerateArray()
+                                  .SelectMany(b => b.GetProperty("calls").EnumerateArray())
+                                  .ToList();
+            Assert.IsTrue(allCalls.Any(c => c.GetProperty("isRelayAsk").GetBoolean()),
+                $"{id}: no call is marked as the relay ask");
+            Assert.IsTrue(allCalls.Any(c => c.GetProperty("isMinorSuitAsk").GetBoolean()),
+                $"{id}: no call is marked as the minor-suit ask");
+        }
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private sealed class Published
+    {
+        public Dictionary<Suit, (int Min, int Max)?> Suits = new();
+        public List<string> RoleProbeCalls = new();
+    }
+
+    /// <summary>What the engine publishes for one call in the trigger position.</summary>
+    private static Published PublishedShape(string conventions, string callName)
+    {
+        var game = Game.Parse(Deal(2, Neutral), "None");
+        game.BidSystemNS = Sys;
+        game.BidSystemEW = Sys;
+        game.ConventionsNS = conventions;
+        game.ConventionsEW = conventions;
+        game.ParseAuction("1NT");
+        var choices = new BiddingState(game).GetCallChoices();
+        Assert.IsTrue(Call.TryParse(callName, out var call), $"could not parse {callName}");
+        Assert.IsTrue(choices.TryGetValue(call!, out var details),
+            $"the engine does not offer {callName} after 1NT with {conventions} configured");
+
+        var shown = details!.ShowHand();
+        var result = new Published();
+        foreach (var suit in Card.Suits) result.Suits[suit] = shown.Suits[suit].Shape;
+        foreach (var hand in new[] { SixSpades, SixHearts, SixDiamonds, SixClubs, FiveFiveMajors, BothMinors })
+        {
+            result.RoleProbeCalls.Add(Overcall(hand, conventions));
+        }
+        return result;
+    }
+
+    private static IEnumerable<JsonElement> CallsOf(JsonDocument doc, string variantId) =>
+        doc.RootElement.GetProperty("variants").EnumerateArray()
+           .Single(v => v.GetProperty("id").GetString() == variantId)
+           .GetProperty("calls").EnumerateArray();
+
+    private static JsonElement FindCall(JsonDocument doc, string variantId, string callName) =>
+        CallsOf(doc, variantId).Single(c => c.GetProperty("call").GetString() == callName);
+
+    private static JsonElement FindContinuation(JsonDocument doc, string variantId, string key) =>
+        doc.RootElement.GetProperty("variants").EnumerateArray()
+           .Single(v => v.GetProperty("id").GetString() == variantId)
+           .GetProperty("continuations").EnumerateArray()
+           .Single(b => b.GetProperty("key").GetString() == key);
+}
