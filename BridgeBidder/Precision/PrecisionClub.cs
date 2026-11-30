@@ -54,8 +54,8 @@ namespace BridgeBidding
             "the 2C/2D waiting or three-suited positive responses used by some Precision variants";
         public const string GapOpenerThreeLevelRebid =
             "opener's rebid at the three level other than 3NT (no jump shifts, no splinters)";
-        public const string GapResponderSecondCallAfterStrongClub =
-            "responder's second and later calls after opener's rebid over the 1C negative";
+        public const string GapResponderThirdCallAfterStrongClub =
+            "responder's third and later calls after opener's rebid over the 1C negative";
         public const string GapResponderSecondCallAfterLimited =
             "responder's second and later calls after a limited or weak Precision opening";
         public const string GapOpenerThirdCallAfterLimited =
@@ -73,10 +73,11 @@ namespace BridgeBidding
         {
             PrecisionRespond.GapNarrowNotrump,
             PrecisionRespond.GapInterference,
+            PrecisionRespond.GapInterferenceAfterStrongClub,
             GapSlamAfterStrongClub,
             GapWaitingPositives,
             GapOpenerThreeLevelRebid,
-            GapResponderSecondCallAfterStrongClub,
+            GapResponderThirdCallAfterStrongClub,
             GapResponderSecondCallAfterLimited,
             GapOpenerThirdCallAfterLimited,
             GapRedoubleAndDoubleOfOneClub,
@@ -127,7 +128,7 @@ namespace BridgeBidding
             if (IsStrongClubOpening(ps))
             {
                 return ps.Role == PositionRole.Responder
-                    ? GapResponderSecondCallAfterStrongClub
+                    ? GapResponderThirdCallAfterStrongClub
                     : GapOpenerThreeLevelRebid;
             }
             if (ps.Role == PositionRole.Responder) return GapResponderSecondCallAfterLimited;

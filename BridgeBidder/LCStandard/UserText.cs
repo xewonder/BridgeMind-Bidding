@@ -45,6 +45,11 @@ namespace BridgeBidding
         // a reader who sees "Precision response" alone could assume the strong-club meanings.
         public static string PrecisionResponse = "Precision response to a limited opening";
         public static string PrecisionRebid = "Precision opener rebid after a limited opening";
+        // Distinct labels for the strong-club sequence: an opener rebid after the 1C negative is
+        // a 16+ hand re-describing itself, a different agreement from a rebid after an 11-15
+        // opening, and labelling both "limited" would misdescribe the auction to the user.
+        public static string PrecisionStrongClubRebid = "Precision opener rebid after the 1C negative";
+        public static string PrecisionNegativeFollowUp = "Precision responder second call after the 1C negative";
         // Marks a call the engine produced WITHOUT a Precision agreement behind it, so the
         // position is reported as unsupported instead of being described as part of the system.
         public static string PrecisionUnsupported = "Unsupported Precision continuation";

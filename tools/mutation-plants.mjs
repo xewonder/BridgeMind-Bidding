@@ -212,7 +212,12 @@ const PLANTS = [
     guards: 'Response_OverOneDiamond and the rest of the response tables',
     file: 'BridgeBidder/Precision/PrecisionOpen.cs',
     find: 'PartnerBids(PrecisionRespond.Response),',
-    repl: 'PartnerBids(StrongClub.UnsupportedContinuation),',
+    // UnsupportedContinuation has an optional second parameter, so it is not convertible to
+    // PositionCallsFactory as a bare method group - the defect has to be spelled as a cast
+    // lambda or the plant breaks the build instead of reddening a guard.  Found by running it:
+    // the first attempt reported BUILD-BROKE, which the harness correctly refuses to count as a
+    // clean red.
+    repl: 'PartnerBids((PositionCallsFactory)(p => StrongClub.UnsupportedContinuation(p))),',
     all: true,
     filter: 'FullyQualifiedName~Response_OverOneDiamond|FullyQualifiedName~Response_OverALimitedMajor',
   },
@@ -321,6 +326,41 @@ const PLANTS = [
     find: 'features.Add(Properties(ask, NameOneSuitedSuit, forcing1Round: true,',
     repl: 'features.Add(Properties(ask, NameOneSuitedSuit,',
     filter: 'FullyQualifiedName~Advance_RelayIsDeclaredForcingForOneRoundUnderBothVariants',
+  },
+
+  // ── Precision: responder's second call after the 1C negative ────────────────────────────
+  {
+    name: 'the negative rebid loses its continuation factory',
+    guards: 'NegativeRebid_RespondersSecondCall and NegativeRebid_TheSecondCallIsAPrecisionAgreement',
+    file: 'BridgeBidder/Precision/StrongClub.cs',
+    find: 'AfterNegativeRebid, convention: UserText.PrecisionStrongClubRebid)',
+    repl: 'convention: UserText.PrecisionStrongClubRebid)',
+    all: true,
+    filter: 'FullyQualifiedName~NegativeRebid_',
+  },
+  {
+    name: 'the negative rebid raises on a bust as well as on the top of the negative',
+    guards: 'NegativeRebid_TheRaiseIsATopOfNegativeDecisionNotAnInvitation',
+    file: 'BridgeBidder/Precision/StrongClub.cs',
+    find: 'HighCardPoints(TopOfNegative)',
+    repl: 'HighCardPoints(Negative)',
+    filter: 'FullyQualifiedName~NegativeRebid_',
+  },
+  {
+    name: 'the minor raise after the negative demands a nine-card fit',
+    guards: 'NegativeRebid_RespondersSecondCall (the 2C and 2D raise rows)',
+    file: 'BridgeBidder/Precision/StrongClub.cs',
+    find: 'var fit = 8;',
+    repl: 'var fit = opened.IsMajor() ? 8 : 9;',
+    filter: 'FullyQualifiedName~NegativeRebid_',
+  },
+  {
+    name: 'interference over opener\'s negative rebid is answered as if uncontested',
+    guards: 'NegativeRebid_InterferenceOverTheRebidIsANamedGap',
+    file: 'BridgeBidder/Precision/StrongClub.cs',
+    find: 'if (InterferedOverPartnersLastCall(ps))',
+    repl: 'if (false)',
+    filter: 'FullyQualifiedName~NegativeRebid_InterferenceOverTheRebidIsANamedGap',
   },
 ];
 

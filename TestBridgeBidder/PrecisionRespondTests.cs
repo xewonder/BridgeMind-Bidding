@@ -501,18 +501,27 @@ namespace TestBridgeBidder
             Assert.AreEqual(PrecisionRespond.GapInterference, PrecisionClub.GapNameOf(doubled),
                 "a double over a limited opening was not treated as interference");
 
-            // Gap: responder's second call after the strong club.
-            var secondCall = Suggest(Deal(3, responder), "1C Pass 1D Pass 1H Pass");
-            StringAssert.Contains(PrecisionClub.GapNameOf(secondCall) ?? "", "second and later calls",
-                "responder's second call after 1C was not named as a gap");
+            // Gap: responder's THIRD call after the strong club.
+            //
+            // PREMISE UPDATED, disclosed: this arm used to name responder's SECOND call
+            // ("1C Pass 1D Pass 1H Pass") as the gap.  That call is implemented now - see
+            // PrecisionClubTests.NegativeRebid_* - so the arm moved to the third call.  Leaving
+            // it where it was would have asserted a gap that no longer exists.
+            var thirdCall = Suggest(Deal(3, "87642.K98.54.432"),
+                "1C Pass 1D Pass 1H Pass 2H Pass 2S Pass");
+            Assert.AreEqual(PrecisionClub.GapResponderThirdCallAfterStrongClub,
+                PrecisionClub.GapNameOf(thirdCall),
+                "responder's third call after 1C was not named as a gap");
 
             // None of the gap positions may wear the agreement's own label.
-            foreach (var details in new[] { narrow, overcall, doubled, secondCall })
+            foreach (var details in new[] { narrow, overcall, doubled, thirdCall })
             {
                 Assert.IsFalse(details.Annotations.Any(a => a.Text == UserText.PrecisionResponse),
                     $"a gap position was labelled with the Precision response agreement: {details.Call}");
                 Assert.IsFalse(details.Annotations.Any(a => a.Text == UserText.PrecisionRebid),
                     $"a gap position was labelled with the Precision rebid agreement: {details.Call}");
+                Assert.IsFalse(details.Annotations.Any(a => a.Text == UserText.PrecisionNegativeFollowUp),
+                    $"a gap position was labelled with the Precision negative follow-up: {details.Call}");
             }
         }
 
@@ -537,6 +546,7 @@ namespace TestBridgeBidder
                      {
                          PrecisionRespond.GapNarrowNotrump,
                          PrecisionRespond.GapInterference,
+                         PrecisionRespond.GapInterferenceAfterStrongClub,
                      })
             {
                 CollectionAssert.Contains(published, produced,

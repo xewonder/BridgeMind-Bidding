@@ -41,8 +41,9 @@ namespace BridgeBidding
     /// - Slam exploration of any kind after 1C.  No control bids, no key-card asks, no
     ///   ask-bid structure.  Game is the ceiling this variant reaches.
     /// - The 2C/2D "waiting" or "three-suited" positive responses some Precision variants use.
-    /// - Any rebid by responder after opener's rebid over the negative.  The auction stops
-    ///   being Precision-defined there and falls through to the generic competitive ladder.
+    /// - Responder's THIRD and later calls after opener's rebid over the negative.  Responder's
+    ///   SECOND call is implemented - see <see cref="AfterNegativeRebid"/> - and everything from
+    ///   the third onward falls through to the generic competitive ladder.
     /// - Opener's rebid at the three level other than 3NT (no jump shifts, no splinters).
     /// - Responses to the Precision 1NT opening (13-15).  Responses to the OTHER limited
     ///   openings (1D/1H/1S/2C/2D) and to the weak openings ARE implemented - see
@@ -207,6 +208,17 @@ namespace BridgeBidding
             var choices = new PositionCalls(ps);
             var features = new List<CallFeature>
             {
+                // Every rebid carries responder's continuation.  The rebid is NOT forcing -
+                // responder has denied values - but responder still has a Precision answer, and
+                // without a factory here that answer was the generic competitive ladder, which
+                // invites and raises on point counts a 0-7 hand cannot hold.
+                Properties(Bid._1H, AfterNegativeRebid, convention: UserText.PrecisionStrongClubRebid),
+                Properties(Bid._1S, AfterNegativeRebid, convention: UserText.PrecisionStrongClubRebid),
+                Properties(Bid._1NT, AfterNegativeRebid, convention: UserText.PrecisionStrongClubRebid),
+                Properties(Bid._2NT, AfterNegativeRebid, convention: UserText.PrecisionStrongClubRebid),
+                Properties(Bid._2C, AfterNegativeRebid, convention: UserText.PrecisionStrongClubRebid),
+                Properties(Bid._2D, AfterNegativeRebid, convention: UserText.PrecisionStrongClubRebid),
+
                 Shows(Bid._1H, Shape(Suit.Hearts, 5, 13)),
                 Shows(Bid._1S, Shape(Suit.Spades, 5, 13)),
                 Shows(Bid._1NT, Balanced, HighCardPoints(RebidNotrump1), OppsStopped),
@@ -229,6 +241,115 @@ namespace BridgeBidding
             // in the class summary rather than a silent one, and legal because this rebid does
             // not create a force.
             return choices;
+        }
+
+        /// <summary>The top of the negative: enough to act once, not enough to force.</summary>
+        public static readonly (int Min, int Max) TopOfNegative = (6, 7);
+
+        /// <summary>
+        /// RESPONDER's second call, after it has denied values with the 1D negative and opener
+        /// has re-described.  Opener's rebid is not forcing - responder has 0-7 HCP by its own
+        /// admission - so this structure is thin and every branch ends in a pass.  What it
+        /// replaces is the generic competitive ladder, which invited and raised on point counts
+        /// responder cannot hold and described calls that are not part of this agreement.
+        ///
+        /// ══ DOCUMENTED BASELINE ═══════════════════════════════════════════════════════════
+        /// After opener's 1H/1S rebid (5+ cards, 16+ HCP):
+        ///   raise one level      3+ support and 6-7 HCP - the top of the negative, enough to
+        ///                        put the pair at 22-23 in a known eight-card fit.
+        ///   own six-card suit    at the cheapest legal level up to three, to play, any
+        ///                        strength.  A long suit opposite a strong hand plays better
+        ///                        than a pass, and it does not force.
+        ///   Pass                 0-5 HCP, or no fit and no suit of its own.
+        /// After opener's 2C/2D rebid (4+ cards, 16+ HCP):
+        ///   raise to three       4+ support and 6-7 HCP.  Four cards, not three: a minor-suit
+        ///                        raise on three small cards opposite a possible four-card suit
+        ///                        is the misbid this avoids.
+        ///   own six-card suit    as above.
+        ///   Pass                 otherwise.
+        /// After opener's 1NT rebid (16-18 balanced):
+        ///   2NT                  exactly 7 HCP - 16+7 is 23, an invitation and no more.
+        ///   Pass                 0-6 HCP.
+        /// After opener's 2NT rebid (19+ balanced):
+        ///   3NT                  4+ HCP - 19+4 is 23, and 2NT has already committed the pair.
+        ///   Pass                 0-3 HCP.
+        ///
+        /// ══ EXPLICITLY NOT SUPPORTED ═══════════════════════════════════════════════════════
+        /// - Responder's THIRD and later calls in this sequence.
+        /// - Any call when an opponent has intervened over opener's rebid; that position is
+        ///   routed to <see cref="UnsupportedContinuation"/> and named.
+        /// - Transfers, a Stayman-style major search over the 1NT rebid, and slam exploration.
+        /// </summary>
+        public static PositionCalls AfterNegativeRebid(PositionState ps)
+        {
+            if (InterferedOverPartnersLastCall(ps))
+            {
+                return UnsupportedContinuation(ps, PrecisionRespond.GapInterferenceAfterStrongClub);
+            }
+
+            var choices = new PositionCalls(ps);
+            var features = new List<CallFeature>
+            {
+                // One group-level label: every call this position can produce, the pass
+                // included, is part of the same Precision agreement.  Declared as a null-call
+                // Convention so it cannot be attached to one rung and missed on another, which
+                // is how an agreement ends up half-labelled.
+                Convention(UserText.PrecisionNegativeFollowUp),
+            };
+            var openerRebid = ps.Partner.GetBidHistory(0) as Bid;
+
+            if (openerRebid != null && openerRebid.Strain == Strain.NoTrump)
+            {
+                // 1NT rebid = 16-18, so only a maximum negative invites.  2NT rebid = 19+, so
+                // the pair is at 23+ as soon as responder holds four.
+                var raise = openerRebid.Level == 1 ? Bid._2NT : Bid._3NT;
+                var floor = openerRebid.Level == 1 ? 7 : 4;
+                if (ps.IsValidNextCall(raise))
+                {
+                    features.Add(Shows(raise, Balanced, OppsStopped, HighCardPoints(floor, 7)));
+                }
+            }
+            else if (openerRebid != null && openerRebid.Suit is Suit opened)
+            {
+                var support = opened.IsMajor() ? 3 : 4;
+                // EIGHT for both, not nine for a minor: opener's minor rebid is published by two
+                // rules (five cards, then four as the 4-4-4-1 fallback), and the pair's published
+                // minimum is the INTERSECTION of them, i.e. four.  Asking for nine there left a
+                // seven-count with four clubs passing partner's 2C rebid and missing a known
+                // eight-card fit.  The shape constraint below is what demands the four-card
+                // minor, so this fit test is a floor rather than the discriminator.
+                var fit = 8;
+                var raise = ps.BiddingState.Contract.NextAvailableBid(opened);
+                if (raise != null && raise.Level <= 3)
+                {
+                    features.Add(Shows(raise, Shape(opened, support, 13), Fit(fit, opened),
+                                       HighCardPoints(TopOfNegative)));
+                }
+
+                // A six-card suit of responder's own, to play.  Cheapest legal level, capped at
+                // three so this can never push the pair past a makeable partscore.
+                foreach (var suit in Card.Suits)
+                {
+                    if (suit == opened) continue;
+                    var bid = ps.BiddingState.Contract.NextAvailableBid(suit);
+                    if (bid == null || bid.Level > 3) continue;
+                    features.Add(Shows(bid, Shape(suit, 6, 13)));
+                }
+            }
+
+            // Passing is the normal answer with 0-5 HCP and is always available: opener's rebid
+            // over the negative does not create a force.  Declared unconditionally rather than
+            // with a point range so this position can never fall through to the engine default.
+            features.Add(Shows(Call.Pass));
+            choices.AddRules(features);
+            return choices;
+        }
+
+        /// <summary>True when the opponents have made a real call over partner's last call.</summary>
+        private static bool InterferedOverPartnersLastCall(PositionState ps)
+        {
+            var rho = ps.RightHandOpponent.GetBidHistory(0);
+            return rho != null && !rho.Equals(Call.Pass);
         }
 
         /// <summary>

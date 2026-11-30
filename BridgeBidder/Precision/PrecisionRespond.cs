@@ -158,6 +158,9 @@ namespace BridgeBidding
         public const string GapInterference =
             "any auction after the opponents intervene over a limited or weak Precision opening";
 
+        public const string GapInterferenceAfterStrongClub =
+            "any auction after the opponents intervene over opener's rebid following the 1C negative";
+
         /// <summary>
         /// Responder's first call after one of OUR Precision limited or weak openings.  This is
         /// the single entry point <see cref="PrecisionOpen"/> attaches to every non-strong-club

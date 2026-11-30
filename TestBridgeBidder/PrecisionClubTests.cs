@@ -81,6 +81,22 @@ namespace TestBridgeBidder
             return new BiddingState(game);
         }
 
+        /// <summary>
+        /// The full CallDetails for the next call, annotations and properties included.  Used
+        /// wherever the test is about what the engine SAYS the call means rather than only which
+        /// call it picked.
+        /// </summary>
+        private static CallDetails Suggest(int pos, string hand, string auction, string system = Prec)
+        {
+            var game = Game.Parse(Deal(pos, hand), "None");
+            game.BidSystemNS = system;
+            game.BidSystemEW = system;
+            game.ParseAuction(auction);
+            var details = BridgeBidder.SuggestCall(game);
+            Assert.IsNotNull(details, $"no call produced for '{auction}'");
+            return details;
+        }
+
         // ══════════════════════════════════════════════════════════════════════
         // A. The system is selectable, per partnership
         // ══════════════════════════════════════════════════════════════════════
@@ -327,6 +343,72 @@ namespace TestBridgeBidder
             Assert.AreEqual("1NT", rebidDetails.Call.ToString());
             Assert.IsFalse(rebidDetails.Properties?.Forcing1Round == true,
                 "the rebid over a negative response declared a one-round force");
+        }
+
+        [TestMethod]
+        [DataRow("87642.5432.54.43", "1C Pass 1D Pass 1H Pass", "Pass", DisplayName = "0 HCP passes")]
+        [DataRow("87642.K98.54.432", "1C Pass 1D Pass 1H Pass", "Pass", DisplayName = "3 HCP with three hearts passes")]
+        [DataRow("87642.KQJ.54.432", "1C Pass 1D Pass 1H Pass", "2H", DisplayName = "6 HCP at the top of the negative raises")]
+        [DataRow("87642.AQJ.54.432", "1C Pass 1D Pass 1H Pass", "2H", DisplayName = "7 HCP raises")]
+        [DataRow("KQ9876.543.54.43", "1C Pass 1D Pass 1H Pass", "1S", DisplayName = "own six-card suit is named, to play")]
+        [DataRow("KQJ.8762.543.432", "1C Pass 1D Pass 1S Pass", "2S", DisplayName = "6 HCP with three spades raises")]
+        [DataRow("K98.8762.543.432", "1C Pass 1D Pass 1S Pass", "Pass", DisplayName = "3 HCP with three spades passes")]
+        [DataRow("AQJ.8765.T865.43", "1C Pass 1D Pass 1NT Pass", "2NT", DisplayName = "7 HCP balanced invites over the 16-18 rebid")]
+        [DataRow("KQJ.8765.T865.43", "1C Pass 1D Pass 1NT Pass", "Pass", DisplayName = "6 HCP passes the 16-18 rebid")]
+        [DataRow("KJ9.8765.T865.43", "1C Pass 1D Pass 2NT Pass", "3NT", DisplayName = "4 HCP accepts the 19+ rebid")]
+        [DataRow("QJ9.8765.T865.43", "1C Pass 1D Pass 2NT Pass", "Pass", DisplayName = "3 HCP declines the 19+ rebid")]
+        [DataRow("876.Q98.543.KQ98", "1C Pass 1D Pass 2C Pass", "3C", DisplayName = "7 HCP with four clubs raises the minor")]
+        [DataRow("876.Q98.543.9876", "1C Pass 1D Pass 2C Pass", "Pass", DisplayName = "2 HCP with four clubs passes")]
+        [DataRow("876.KQJ987.54.43", "1C Pass 1D Pass 2C Pass", "2H", DisplayName = "own six-card heart suit over the club rebid")]
+        [DataRow("876.Q985.KQ98.54", "1C Pass 1D Pass 2D Pass", "3D", DisplayName = "7 HCP with four diamonds raises the minor")]
+        [DataRow("KQJ987.876.54.43", "1C Pass 1D Pass 2D Pass", "2S", DisplayName = "own six-card spade suit over the diamond rebid")]
+        public void NegativeRebid_RespondersSecondCall(string hand, string auction, string expected)
+        {
+            Assert.AreEqual(expected, Respond(hand, auction),
+                $"responder holding {hand} after '{auction}'");
+        }
+
+        [TestMethod]
+        public void NegativeRebid_TheRaiseIsATopOfNegativeDecisionNotAnInvitation()
+        {
+            // Two hands with the SAME three-card heart support, three points apart.  Only the
+            // top of the negative acts.  If this arm cannot fail, the raise rung is answering
+            // on shape alone and the 0-7 promise the negative made is being ignored.
+            var top = Respond("87642.KQJ.54.432", "1C Pass 1D Pass 1H Pass");
+            var bottom = Respond("87642.K98.54.432", "1C Pass 1D Pass 1H Pass");
+            Assert.AreEqual("2H", top);
+            Assert.AreEqual("Pass", bottom);
+            Assert.AreNotEqual(top, bottom);
+        }
+
+        [TestMethod]
+        public void NegativeRebid_TheSecondCallIsAPrecisionAgreementAndTheThirdIsANamedGap()
+        {
+            // Responder's second call must carry the Precision label; the third is still a gap
+            // and must say so rather than looking like part of the system.
+            var second = Suggest(3, "87642.KQJ.54.432", "1C Pass 1D Pass 1H Pass");
+            Assert.AreEqual("2H", second.Call.ToString());
+            Assert.IsNull(PrecisionClub.GapNameOf(second),
+                "responder's second call after the negative was reported as an unsupported gap");
+            Assert.IsTrue(second.Annotations.Any(a => a.Text == UserText.PrecisionNegativeFollowUp),
+                "responder's second call after the negative carries no Precision label");
+
+            var third = Suggest(3, "87642.KQJ.54.432", "1C Pass 1D Pass 1H Pass 2H Pass 2S Pass");
+            Assert.AreEqual(PrecisionClub.GapResponderThirdCallAfterStrongClub,
+                PrecisionClub.GapNameOf(third),
+                "responder's third call after the negative was not named as a gap");
+        }
+
+        [TestMethod]
+        public void NegativeRebid_InterferenceOverTheRebidIsANamedGap()
+        {
+            // An opponent's call over opener's rebid is not covered by the rungs above; it is
+            // routed to the named gap so a consumer can report it instead of presenting the
+            // generic ladder's answer as a Precision agreement.
+            var details = Suggest(3, "87642.KQJ.54.432", "1C Pass 1D Pass 1H 2S");
+            Assert.AreEqual(PrecisionRespond.GapInterferenceAfterStrongClub,
+                PrecisionClub.GapNameOf(details),
+                "interference over opener's negative rebid was answered as if uncontested");
         }
 
         [TestMethod]
