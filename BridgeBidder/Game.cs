@@ -18,6 +18,12 @@ namespace BridgeBidding
 		public string BidSystemEW = null;
 		public string BidSystemNS = null;
 
+		// Optional convention identifiers (see BiddingIdentifiers.Conventions), comma
+		// separated.  Null means "no optional conventions", which is what every caller
+		// that predates this field gets, so existing PBN fixtures keep their behaviour.
+		public string ConventionsEW = null;
+		public string ConventionsNS = null;
+
         public Vulnerable Vulnerable = Vulnerable.None;
         public Direction Dealer = Direction.N;
         public Deal Deal { get; }
@@ -93,6 +99,14 @@ namespace BridgeBidding
 					if (tag.Name == "BidSystemNS")
 					{
 						game.BidSystemNS = tag.Value;
+					}
+					if (tag.Name == "ConventionsEW")
+					{
+						game.ConventionsEW = tag.Value;
+					}
+					if (tag.Name == "ConventionsNS")
+					{
+						game.ConventionsNS = tag.Value;
 					}
                     if (tag.Name == "Dealer")
                     {
@@ -364,6 +378,8 @@ namespace BridgeBidding
 			// TODO: Any tags not in MTS need to be alphabatized and rendered...
 			sb.Append(OptionalTag("BidSystemEW", BidSystemEW));
 			sb.Append(OptionalTag("BidSystemNS", BidSystemNS));
+			sb.Append(OptionalTag("ConventionsEW", ConventionsEW));
+			sb.Append(OptionalTag("ConventionsNS", ConventionsNS));
 			return sb.ToString();
 		}
 

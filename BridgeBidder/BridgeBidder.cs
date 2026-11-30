@@ -27,24 +27,53 @@ namespace BridgeBidding
 		/// <param name="vulnerable">One of "None", "All", "NS" or "EW"</param>
 		/// <param name="auction">Can be null to or empty string to indicate no auction.  Otherwise contains
 		/// a space separated string compatible with the PBN auction format.</param>
-		/// <param name="bidSystemNS">For future use.</param>
-		/// <param name="bidSysttemEW">For future use.</param>
+		/// <param name="bidSystemNS">Canonical system identifier for North/South (see
+		/// <see cref="BiddingIdentifiers.SelectableSystems"/>).  Unknown identifiers throw.</param>
+		/// <param name="bidSysttemEW">Canonical system identifier for East/West.</param>
+		/// <param name="conventionsNS">Optional convention identifiers for North/South, comma
+		/// separated (see <see cref="BiddingIdentifiers.Conventions"/>).  Null means no optional
+		/// conventions, which is what every caller that predates this parameter gets.</param>
+		/// <param name="conventionsEW">Optional convention identifiers for East/West.</param>
 		/// <returns></returns>
 		/// <exception cref="ArgumentException"></exception>
 		/// <exception cref="ArgumentNullException"></exception>
-		/// <exception cref="AuctionException"></exception> 
-		public static string SuggestBid(string deal, string vulnerable, string auction, string bidSystemNS = "TwoOverOneGameForce", string bidSystemEW = "TwoOverOneGameForce")
+		/// <exception cref="AuctionException"></exception>
+		public static string SuggestBid(string deal, string vulnerable, string auction, string bidSystemNS = "TwoOverOneGameForce", string bidSystemEW = "TwoOverOneGameForce", string conventionsNS = null, string conventionsEW = null)
 		{
-			// For now we will only allow SAYC bidding system.
-            if (bidSystemNS != "TwoOverOneGameForce" || bidSystemEW != "TwoOverOneGameForce")
-            {
-                throw new ArgumentException("Bidding system is limited to 2/1");
-            }
+			// Validated against the registry and then actually plumbed into the Game, so the
+			// configured system and conventions drive the rules.  Previously these two strings
+			// were compared against a single hard-coded name and then discarded - the game was
+			// always built with a null system, so a caller could not configure anything.
+			// An unknown identifier throws rather than falling back: silently bidding the
+			// default would let a caller believe it received an agreement it did not ask for.
+			var systemNS = RequireCanonicalSystem(bidSystemNS, nameof(bidSystemNS));
+			var systemEW = RequireCanonicalSystem(bidSystemEW, nameof(bidSystemEW));
+			// Parsing validates the tokens and rejects a mutually incompatible pair before any
+			// call is made, so the two Cappelletti variants can never both be active.
+			var conventionsNs = ConventionSet.Parse(conventionsNS);
+			var conventionsEw = ConventionSet.Parse(conventionsEW);
 
 			var game = Game.Parse(deal, vulnerable);
+			game.BidSystemNS = systemNS;
+			game.BidSystemEW = systemEW;
+			game.ConventionsNS = conventionsNs.ToSpecificationString();
+			game.ConventionsEW = conventionsEw.ToSpecificationString();
 			game.ParseAuction(auction);
 			var callDetails = SuggestCall(game);
 			return callDetails.Call.ToString();
+		}
+
+		private static string RequireCanonicalSystem(string bidSystem, string parameterName)
+		{
+			var canonical = BiddingIdentifiers.CanonicalSystem(bidSystem);
+			if (canonical == null)
+			{
+				throw new ArgumentException(
+					$"Unknown bidding system '{bidSystem}' for {parameterName}. Supported systems: " +
+					$"{string.Join(", ", BiddingIdentifiers.SelectableSystems)}.",
+					parameterName);
+			}
+			return canonical;
 		}
 
 		// TODO: Add bidding system parameters here.  

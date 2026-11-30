@@ -8,6 +8,22 @@ namespace BridgeBidding
     {
         // Conventions
         public static string Blackwood = "Blackwood";
+        public static string Cappelletti = "Cappelletti";
+        public static string ModifiedCappelletti = "Modified Cappelletti";
+        // Suffixes for the Cappelletti explanations.  The variant name is prepended by the
+        // convention itself, so an opponent is always told WHICH of the two agreements is in
+        // use: the same denomination means different things under each, and alerting a
+        // Modified Cappelletti 2C as plain "Cappelletti" would describe a different system
+        // than the one being played.  Each suffix states only what the matching rule accepts.
+        public static string CappellettiOneSuited = "one long suit (6+), any denomination";
+        public static string CappellettiBothMajors = "5-5 or better in both majors";
+        public static string CappellettiHeartsAndMinor = "5+ hearts and a 5+ minor";
+        public static string CappellettiSpadesAndMinor = "5+ spades and a 5+ minor";
+        public static string CappellettiBothMinors = "5-5 or better in both minors";
+        public static string CappellettiPenalty = "penalty double of 1NT";
+        public static string CappellettiRelay = "relay ask for partner's suit";
+        public static string CappellettiMinorAsk = "ask for partner's minor";
+        public static string CappellettiMajorInvite = "game invitation, partner chooses the major";
         public static string Gerber = "Gerber";
         public static string JacobyTransfer = "Jacoby Transfer";
         public static string Jacoby2NT = "Jacoby 2NT";

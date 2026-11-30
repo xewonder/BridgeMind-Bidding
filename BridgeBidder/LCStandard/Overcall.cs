@@ -10,6 +10,14 @@ namespace BridgeBidding
         {
 
             var choices = new PositionCalls(ps);
+            // Cappelletti, when the partnership has agreed it and this is the trigger
+            // position (an opponent has opened 1NT and it is still the contract), redefines
+            // Double and every 2-level call.  It must be added FIRST: PositionCalls.AddRules
+            // ignores a rule for a call that is already present, so adding it after
+            // SuitOvercall would leave the natural meanings of 2C-2NT in place and the
+            // convention would never fire.  When the convention is off this returns an empty
+            // list and nothing below changes.
+            choices.AddRules(Cappelletti.InitiateConvention(ps));
             choices.AddRules(SuitOvercall);
             choices.AddRules(NoTrump.StrongOvercall);
             choices.AddRules(TakeoutDouble.InitiateConvention);

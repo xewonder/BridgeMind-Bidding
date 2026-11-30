@@ -15,6 +15,13 @@ namespace BridgeBidding
      //   public PairAgreements Agreements { get; set; }
         public IBiddingSystem BiddingSystem { get; }
 
+        /// <summary>
+        /// The optional conventions this partnership has agreed.  Never null: a pair that
+        /// configured nothing gets <see cref="ConventionSet.None"/>, so every rule can test
+        /// <c>ps.PairState.Conventions.Cappelletti</c> without a null check.
+        /// </summary>
+        public ConventionSet Conventions { get; }
+
         public bool AreVulnerable { get; }
 
         public bool ForcedToGame { get; private set; } = false;
@@ -35,11 +42,18 @@ namespace BridgeBidding
         public Suit? TrumpSuit { get; private set; } = null; 
 
         public PairState(BiddingState biddingState, Pair pair, IBiddingSystem biddingSystem, Vulnerable vulnerable)
+            : this(biddingState, pair, biddingSystem, ConventionSet.None, vulnerable)
+        {
+        }
+
+        public PairState(BiddingState biddingState, Pair pair, IBiddingSystem biddingSystem,
+                         ConventionSet conventions, Vulnerable vulnerable)
         {
             this.BiddingState = biddingState;
             this.Pair = pair;
           //  this.Agreements = new PairAgreements();
             this.BiddingSystem = biddingSystem;
+            this.Conventions = conventions ?? ConventionSet.None;
             this.AreVulnerable = (vulnerable == Vulnerable.All ||
                         (vulnerable == Vulnerable.NS && pair == Pair.NS) ||
                         (vulnerable == Vulnerable.EW && pair == Pair.EW));

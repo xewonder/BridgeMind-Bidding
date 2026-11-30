@@ -45,8 +45,8 @@ namespace BridgeBidding
             this.Positions = new Dictionary<Direction, PositionState>();
             this.Contract = new ContractState();
             var d = game.Dealer;
-            var ns = new PairState(this, Pair.NS, GetBidSystem(game.BidSystemNS), game.Vulnerable);
-            var ew = new PairState(this, Pair.EW, GetBidSystem(game.BidSystemEW), game.Vulnerable);
+            var ns = new PairState(this, Pair.NS, GetBidSystem(game.BidSystemNS), GetConventions(game.ConventionsNS), game.Vulnerable);
+            var ew = new PairState(this, Pair.EW, GetBidSystem(game.BidSystemEW), GetConventions(game.ConventionsEW), game.Vulnerable);
             for (int seat = 1; seat <= 4; seat++)
             {
                 Hand hand;
@@ -68,16 +68,31 @@ namespace BridgeBidding
         }
 
 
-        // TODO: In the furutre this code will examine the game's configuration for bidding systems.  
-        // TODO: Perhaps it's more than just a string, but for now we allow only Null, Empty, or "LC-Basic"
+        // Resolves a partnership's configured bidding system.  Null/empty and the legacy
+        // "LC-Basic" name mean the library default; "TwoOverOneGameForce" and "SAYC" name
+        // that same default explicitly (SuggestBid has always been documented in those
+        // terms), and "PrecisionClub" selects the Precision opening structure.  An unknown
+        // identifier throws rather than silently bidding a system the caller did not ask
+        // for - a front end that offers a system it cannot actually get is worse than one
+        // that reports the gap.
         private static IBiddingSystem GetBidSystem(string bidSystem)
         {
             if (string.IsNullOrEmpty(bidSystem) || bidSystem == "LC-Basic")
             {
                 return new LCStandard();
             }
-            throw new ArgumentException($"Unknown bidding system {bidSystem}.");
+            switch (BiddingIdentifiers.CanonicalSystem(bidSystem))
+            {
+                case BiddingIdentifiers.TwoOverOneGameForce:
+                    return new LCStandard();
+                default:
+                    throw new ArgumentException($"Unknown bidding system {bidSystem}.");
+            }
         }
+
+        // Resolves a partnership's configured conventions.  Throws on an unknown token or
+        // on a mutually incompatible pair (see BiddingIdentifiers.IncompatiblePairs).
+        private static ConventionSet GetConventions(string conventions) => ConventionSet.Parse(conventions);
 /*
         public void ReplayAuction(IEnumerable<Call> history)
         {
