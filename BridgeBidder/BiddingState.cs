@@ -85,6 +85,8 @@ namespace BridgeBidding
             {
                 case BiddingIdentifiers.TwoOverOneGameForce:
                     return new LCStandard();
+                case BiddingIdentifiers.PrecisionClub:
+                    return new PrecisionClub();
                 default:
                     throw new ArgumentException($"Unknown bidding system {bidSystem}.");
             }

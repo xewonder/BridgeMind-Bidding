@@ -44,7 +44,7 @@ namespace BridgeBidding
         /// advertised as selectable before the engine can actually bid it.  A front end that
         /// offered a system the engine rejects would be promising a treatment it cannot keep.
         /// </summary>
-        public static readonly bool PrecisionImplemented = false;
+        public static readonly bool PrecisionImplemented = true;
 
         /// <summary>
         /// The identifiers that denote a DISTINCT selectable system this build can bid.

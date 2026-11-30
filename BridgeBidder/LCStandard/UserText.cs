@@ -30,6 +30,17 @@ namespace BridgeBidding
         public static string Jacoby2NTDescription = "4+ card support for opener's major with game-going values";
         public static string Michaels = "Michaels";
         public static string NegativeDouble = "Negative Double";
+        // Precision Club explanations.  The 1C alert states what the bid does NOT promise,
+        // because a reader who assumes it shows clubs will mis-defend every such auction.
+        public static string PrecisionStrongClub = "Precision strong club";
+        public static string PrecisionStrongClubAlert =
+            "Precision: artificial, 16+ HCP, forcing one round; promises no clubs";
+        public static string PrecisionNegative = "Precision negative response";
+        public static string PrecisionNegativeDouble = "Precision negative double";
+        public static string PrecisionNegativeAlert = "Precision: negative, 0-7 HCP";
+        public static string PrecisionPositive = "Precision positive response";
+        public static string PrecisionPositiveNotrumpAlert =
+            "Precision: positive, 8+ HCP, no five-card suit";
         public static string OneNoTrumpRange = "15 to 17";
         public static string TransferToHearts = $"Transfer to {Suit.Hearts.ToSymbol()}";
         public static string TransferToSpades = $"Transfer to {Suit.Spades.ToSymbol()}";
