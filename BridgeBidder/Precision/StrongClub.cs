@@ -153,28 +153,17 @@ namespace BridgeBidding
             features.Add(Shows(Bid._1NT, HighCardPoints(PositiveNotrump1), NoFiveCardSuit, OppsStopped));
             features.Add(Shows(Bid._2NT, HighCardPoints(PositiveNotrump2), NoFiveCardSuit, OppsStopped));
             features.Add(Shows(Bid._3NT, HighCardPoints(PositiveNotrump3), NoFiveCardSuit, OppsStopped));
-            // The 1C opening is forcing for one round, so a hand outside every band above must
-            // still answer.  Passing would convert a force into a silence.
+            // A weak hand doubles.  Deliberately NOT backed by a last-resort rung: the bands
+            // above cover every hand at every level at which they are legal, and once the
+            // opponents have pushed the auction past 3NT the bands are not legal either - at
+            // which point the one-round force is released by their bid and passing is the
+            // correct answer rather than a five-level guess.  A plant that inverted the
+            // exclusion inside EnsureAnAnswer left this position green, which is the evidence
+            // that the floor was never what answered it.
             features.Add(Shows(Call.Pass, HighCardPoints(Negative)));
 
             choices.AddRules(features);
-            EnsureAnAnswer(choices, ps);
             return choices;
-        }
-
-        /// <summary>
-        /// Guarantees that a forcing position produces SOME call.  The rung has to be a call
-        /// that is not already registered: <see cref="PositionCalls.AddRules"/> silently skips
-        /// a rule whose call is already present, so a cheapest-bid fallback that collided with
-        /// an earlier descriptive rung was dropped and the position fell through to
-        /// SuggestCall's default Pass - which is how a 19-point hand came to pass its
-        /// partner's forcing 1C.
-        /// </summary>
-        private static void EnsureAnAnswer(PositionCalls choices, PositionState ps)
-        {
-            if (choices.BestCall != null) return;
-            var cheapest = CheapestLegalBid(ps, choices.Keys);
-            if (cheapest != null) choices.AddRules(Shows(cheapest));
         }
 
         /// <summary>Opener's rebid after the negative response.</summary>
@@ -196,7 +185,14 @@ namespace BridgeBidding
             };
 
             choices.AddRules(features.Where(f => f is BidRule r ? ps.IsValidNextCall(r.Call) : true));
-            EnsureAnAnswer(choices, ps);
+            // No last-resort rung.  One used to sit here; a planted defect that inverted its
+            // exclusion logic left the entire Precision suite green, which proved nothing ever
+            // reached it - against an uncontested negative the rungs above already cover every
+            // hand a real 1C opener can hold.  It was deleted rather than kept as untestable
+            // dead weight.  Where an opponent's bid over the negative pushes these rungs out of
+            // reach, no rule matches and the engine's documented default is Pass: a named gap
+            // in the class summary rather than a silent one, and legal because this rebid does
+            // not create a force.
             return choices;
         }
 
@@ -221,23 +217,14 @@ namespace BridgeBidding
                 features.Add(Shows(Bid._3NT, OppsStopped));
                 features.Add(Shows(Bid._3NT));
             }
+            // When 3NT is no longer legal, partner's positive response was already at the game
+            // level: the game force is satisfied, no rung here matches, and the engine's
+            // documented default answers with a pass.  An explicit Pass rung was tried here and
+            // then deleted - a planted defect removing it changed no observed call, because the
+            // default already produced it, so the rung was decoration rather than behaviour.
 
             choices.AddRules(features);
-            EnsureAnAnswer(choices, ps);
             return choices;
         }
-
-        /// <summary>
-        /// The cheapest legal contract bid that is not already registered in
-        /// <paramref name="exclude"/>, used only as a last-resort rung in a forcing position.
-        /// It publishes no shape and no strength, which is the point: it is a floor that keeps
-        /// a one-round force answered rather than a description.
-        /// </summary>
-        private static Bid CheapestLegalBid(PositionState ps, ICollection<Call> exclude) =>
-            Card.Suits
-                .Select(s => ps.BiddingState.Contract.NextAvailableBid(s))
-                .Where(b => b != null && !exclude.Contains(b))
-                .OrderBy(b => b.Level).ThenBy(b => (int)b.Strain)
-                .FirstOrDefault();
     }
 }

@@ -121,8 +121,17 @@ namespace TestBridgeBidder
         {
             // Dealer West passes, North opens 1NT, and it comes back round.  RoleRound is 2,
             // so the seat never reaches the overcall ladder at all - the documented limitation.
+            //
+            // This arm is falsifiable by exactly one mutation, and that was established by
+            // planting defects rather than assumed.  The gate used to carry a second, redundant
+            // IsPassedHand test; removing either guard alone left this arm green because the
+            // other still excluded the hand.  The redundant guard has been deleted, so the
+            // RoleRound condition below is now the single binding constraint and removing it
+            // turns this arm red.  The AreEqual on RoleRound is here so that if the engine ever
+            // starts reporting a different round for a passed hand, the arm reports that the
+            // thing it was guarding has moved instead of passing for an unrelated reason.
             var ps = NextToAct("W", 1, OneSuitedSpades, "Pass 1NT Pass Pass", Std);
-            Assert.AreEqual(2, ps.RoleRound);
+            Assert.AreEqual(2, ps.RoleRound, "the enforcing condition changed; this arm is now untested");
             Assert.IsTrue(ps.IsPassedHand);
             Assert.IsFalse(Cappelletti.AppliesAt(ps), "Cappelletti fired for a passed hand");
             Assert.AreEqual("Pass", Bid("W", 1, OneSuitedSpades, "Pass 1NT Pass Pass", Std));

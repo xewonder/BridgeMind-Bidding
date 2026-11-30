@@ -111,9 +111,13 @@ namespace BridgeBidding
             if (!conventions.PlaysCappellettiFamily) return false;
 
             // Our first non-pass call, as the overcaller.  RoleRound 1 is only reported for a
-            // seat that has not called yet, which is what keeps a passed hand out.
+            // seat that has not yet called, so this single condition is what excludes a passed
+            // hand - and it is also what stops the convention firing on an overcaller's SECOND
+            // call.  A second, redundant IsPassedHand test used to sit here; planted defects
+            // proved it was never the binding constraint, since removing it alone changed no
+            // observed call while RoleRound still excluded the hand.  It was deleted rather
+            // than kept, so this gate has exactly one condition that a test can falsify.
             if (ps.Role != PositionRole.Overcaller || ps.RoleRound != 1) return false;
-            if (ps.IsPassedHand) return false;
 
             // The opponents must have OPENED 1NT, and 1NT must still be the contract: once
             // they have run or raised, the 2-level structure no longer describes the auction.

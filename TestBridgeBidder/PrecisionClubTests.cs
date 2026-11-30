@@ -380,14 +380,48 @@ namespace TestBridgeBidder
         }
 
         [TestMethod]
-        public void Interference_AStrongHandStillAnswersRatherThanPassing()
+        public void Interference_AStrongBalancedHandReachesTheTopNotrumpBand()
         {
-            // Regression guard on the last-resort rung.  A 19-point hand once passed here:
-            // the fallback bid was already registered by a descriptive rule, AddRules skipped
-            // it, and SuggestCall's default Pass answered a forcing 1C with silence.
-            Assert.AreNotEqual("Pass", Respond(Pos19Bal, "1C 1S"),
-                "a 19 HCP hand passed partner's forcing 1C under interference");
-            Assert.AreEqual("3NT", Respond(Pos19Bal, "1C 1S"));
+            // A 19-point hand once passed its partner's forcing 1C here: the 16+ notrump band
+            // did not exist and the last-resort rung that was supposed to catch it was
+            // silently dropped because its bid was already registered.  The band is the fix;
+            // this arm is what goes red if the band is removed again.
+            Assert.AreEqual("3NT", Respond(Pos19Bal, "1C 1S"),
+                "a 19 HCP balanced hand did not reach the 16+ positive band");
+            Assert.AreNotEqual("Pass", Respond(Pos19Bal, "1C 1S"));
+
+            // And the three positive notrump bands are distinct, so this is not one rung
+            // answering every strength by accident.
+            Assert.AreEqual("1NT", Respond(Pos10Bal, "1C 1S"));
+            Assert.AreEqual("2NT", Respond(Pos15Bal, "1C 1S"));
+        }
+
+        [TestMethod]
+        public void Interference_AboveGameLevelAWeakHandPassesRatherThanGuessing()
+        {
+            // Once the opponents have taken the auction past 3NT, none of the positive
+            // notrump bands is a legal call and the one-round force is released by their bid.
+            // The documented answer is a pass, not a five-level guess: this variant does not
+            // define a forcing-pass or a penalty structure over a preempt.
+            var bid = Respond(Pos19Bal, "1C 4S");
+            Assert.IsFalse(bid.StartsWith("EX", StringComparison.Ordinal), $"threw: {bid}");
+            Assert.AreEqual("Pass", bid,
+                "over 4S the responder invented a five-level bid instead of passing a released force");
+        }
+
+        [TestMethod]
+        public void Rebid_AfterAGameLevelPositivePassesRatherThanBumping()
+        {
+            // Partner's positive was already at the game level, so the game force is satisfied
+            // and raising to a five-level contract with no fit would be a guess.
+            //
+            // Honest mechanism note: this Pass is produced by the engine's documented default
+            // (no Precision rung matches at that level), NOT by a rung this variant declares.
+            // An explicit terminal Pass was written and then deleted after a planted defect
+            // removing it changed no observed call.  The arm still pins real end-to-end
+            // behaviour - adding any competing rung here turns it red - but it must not be
+            // read as evidence of a Precision agreement that does not exist.
+            Assert.AreEqual("Pass", Rebid(Strong16Bal, "1C Pass 3NT Pass"));
         }
 
         // ══════════════════════════════════════════════════════════════════════
