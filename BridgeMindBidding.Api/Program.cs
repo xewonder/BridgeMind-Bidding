@@ -54,14 +54,19 @@ app.MapPost("/suggest-bid", async (HttpRequest request) =>
             payload.Vulnerable,
             payload.Auction ?? string.Empty,
             string.IsNullOrWhiteSpace(payload.BidSystemNS) ? DefaultBidSystem : payload.BidSystemNS,
-            string.IsNullOrWhiteSpace(payload.BidSystemEW) ? DefaultBidSystem : payload.BidSystemEW);
+            string.IsNullOrWhiteSpace(payload.BidSystemEW) ? DefaultBidSystem : payload.BidSystemEW,
+            // Null means "no optional conventions", so a request that predates these fields
+            // behaves exactly as it did before.
+            payload.ConventionsNS,
+            payload.ConventionsEW);
 
         return Results.Json(new BidResponse(bid));
     }
     // Known invalid-input/auction errors from the library, per TestBridgeBidder/InvalidArguments.cs:
-    // ArgumentException (bidding system, ArgumentNullException), FormatException (deal, vulnerable,
-    // call tokens) and AuctionException (illegal sequence). FormatException derives from
-    // SystemException, not ArgumentException, so it needs its own clause.
+    // ArgumentException (bidding system, convention identifiers, mutually exclusive conventions,
+    // ArgumentNullException), FormatException (deal, vulnerable, call tokens) and AuctionException
+    // (illegal sequence). FormatException derives from SystemException, not ArgumentException, so
+    // it needs its own clause.
     catch (Exception ex) when (ex is ArgumentException or FormatException or AuctionException)
     {
         return BadRequest(ex.Message);

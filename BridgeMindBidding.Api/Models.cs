@@ -3,8 +3,9 @@ using System.Text.Json.Serialization;
 namespace BridgeMindBidding.Api;
 
 /// <summary>
-/// Body of POST /suggest-bid. Only deal and vulnerable are mandatory; the two
-/// bidding-system fields fall back to the library default when omitted.
+/// Body of POST /suggest-bid. Only deal and vulnerable are mandatory; the bidding-system and
+/// convention fields fall back to the library default when omitted, so a request written
+/// before conventions existed keeps its exact previous meaning.
 /// </summary>
 public sealed class SuggestBidRequest
 {
@@ -22,6 +23,19 @@ public sealed class SuggestBidRequest
 
     [JsonPropertyName("bidSystemEW")]
     public string? BidSystemEW { get; set; }
+
+    /// <summary>
+    /// Optional convention identifiers for North/South, comma separated. Recognised values
+    /// are "Cappelletti" (alias "Hamilton") and "ModifiedCappelletti". The two are mutually
+    /// exclusive and are rejected together with a 400; an unrecognised token is also a 400,
+    /// never a silent fallback. Omitted or null means no optional conventions.
+    /// </summary>
+    [JsonPropertyName("conventionsNS")]
+    public string? ConventionsNS { get; set; }
+
+    /// <summary>Optional convention identifiers for East/West. See <see cref="ConventionsNS"/>.</summary>
+    [JsonPropertyName("conventionsEW")]
+    public string? ConventionsEW { get; set; }
 }
 
 public sealed record HealthResponse(
