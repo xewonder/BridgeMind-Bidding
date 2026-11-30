@@ -401,3 +401,5 @@ FodyWeavers.xsd
 # Mac desktop cache
 **/.DS_Store
 TestBridgeBidder/TwoOverOneGameForce/.DS_Store
+# mutation-harness output
+tools/plant-report.txt
