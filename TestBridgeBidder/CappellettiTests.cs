@@ -373,6 +373,111 @@ namespace TestBridgeBidder
                 .Any(p => p.A == BiddingIdentifiers.Cappelletti && p.B == BiddingIdentifiers.ModifiedCappelletti));
         }
 
+        // ── The CappellettiAfterPass agreement token ───────────────────────────
+        // A scope modifier, not a third variant: it is parseable in the same comma-separated
+        // specification, legal only alongside exactly one variant, and DEFAULT FALSE so a caller
+        // that never sends it gets the byte-identical answer it got before.
+
+        private const string AfterPass = "CappellettiAfterPass";
+
+        [TestMethod]
+        public void Config_CappellettiAfterPassIsParseableAlongsideExactlyOneVariant()
+        {
+            foreach (var variant in new[] { "Cappelletti", "ModifiedCappelletti", "Hamilton" })
+            {
+                var set = ConventionSet.Parse(variant + "," + AfterPass);
+                Assert.IsTrue(set.PlaysCappellettiFamily, variant + " + " + AfterPass + " lost the variant");
+                Assert.IsTrue(set.CappellettiAfterPass, AfterPass + " was not parsed alongside " + variant);
+            }
+
+            // Case and separator insensitive, like every other token.
+            Assert.IsTrue(ConventionSet.Parse("cappelletti ; CAPPELLETTIAFTERPASS").CappellettiAfterPass);
+            Assert.IsTrue(ConventionSet.Parse("ModifiedCappelletti,CappellettiAfterPass").ModifiedCappelletti);
+
+            // It is a MODIFIER, so it is not advertised as a selectable convention a caller may send
+            // alone, and it never collapses onto a variant.
+            CollectionAssert.DoesNotContain(BiddingIdentifiers.Conventions, AfterPass);
+            CollectionAssert.Contains(BiddingIdentifiers.ConventionModifiers, AfterPass);
+            Assert.AreEqual(AfterPass, BiddingIdentifiers.CanonicalConvention(AfterPass));
+            CollectionAssert.AreEquivalent(new[] { "Cappelletti", "ModifiedCappelletti" },
+                BiddingIdentifiers.RequiresExactlyOneOf(AfterPass),
+                "the published requirement is not the rule Parse enforces");
+        }
+
+        [TestMethod]
+        public void Config_CappellettiAfterPassAloneIsRejected()
+        {
+            // "passed-hand Cappelletti" means nothing with no Cappelletti rungs to extend, so the
+            // token alone is refused rather than silently ignored.
+            var ex = Assert.ThrowsException<ArgumentException>(() => ConventionSet.Parse(AfterPass));
+            StringAssert.Contains(ex.Message, AfterPass);
+            StringAssert.Contains(ex.Message, "Cappelletti");
+            Assert.ThrowsException<ArgumentException>(() =>
+                BridgeBidder.SuggestBid(Deal("N", 2, BothMajors), "None", "1NT", Sys, Sys, AfterPass, AfterPass));
+            Assert.ThrowsException<ArgumentException>(() =>
+                new ConventionSet(false, false, cappellettiAfterPass: true));
+        }
+
+        [TestMethod]
+        public void Config_CappellettiAfterPassDoesNotBreakVariantMutualExclusion()
+        {
+            // The two variants still may never be configured together, and sending the toggle with
+            // both is rejected by the SAME mechanism rather than by a second rule.
+            Assert.ThrowsException<ArgumentException>(() =>
+                ConventionSet.Parse("Cappelletti,ModifiedCappelletti," + AfterPass));
+            Assert.ThrowsException<ArgumentException>(() =>
+                ConventionSet.Parse("Cappelletti,ModifiedCappelletti"));
+            Assert.IsTrue(BiddingIdentifiers.IncompatiblePairs.Length == 1,
+                "the incompatibility table grew; the toggle belongs in ModifierDependencies, not here");
+        }
+
+        [TestMethod]
+        public void Config_DefaultLeavesTheSpecificationByteIdentical()
+        {
+            // THE regression that matters for every existing caller: not sending the token means the
+            // canonical specification round-trips to exactly what it did before the token existed.
+            foreach (var spec in new[] { "Cappelletti", "ModifiedCappelletti", "Hamilton", "Cappelletti,Hamilton" })
+            {
+                Assert.IsFalse(ConventionSet.Parse(spec).CappellettiAfterPass,
+                    spec + " silently acquired the after-pass agreement");
+                Assert.IsFalse(ConventionSet.Parse(spec).CanonicalNames().Contains(AfterPass),
+                    spec + " published the modifier it was never sent");
+            }
+            Assert.AreEqual("", ConventionSet.None.ToSpecificationString());
+            Assert.IsFalse(ConventionSet.None.CappellettiAfterPass);
+            Assert.IsFalse(ConventionSet.Parse(null).CappellettiAfterPass);
+
+            // And when it IS sent, the specification round-trips through Parse with it.
+            var with = ConventionSet.Parse("ModifiedCappelletti," + AfterPass);
+            Assert.AreEqual("ModifiedCappelletti," + AfterPass, with.ToSpecificationString());
+            Assert.IsTrue(ConventionSet.Parse(with.ToSpecificationString()).CappellettiAfterPass);
+        }
+
+        [TestMethod]
+        [DataRow("Cappelletti")]
+        [DataRow("ModifiedCappelletti")]
+        [DataRow(null)]
+        public void Config_AbsentToggleLeavesEveryExistingAnswerUnchanged(string conventions)
+        {
+            // Bid-only payloads must stay byte-identical.  Across the trigger, the advances and the
+            // non-trigger auctions, adding the token with value false - or not adding it at all -
+            // produces the same call, and only the toggle ON changes anything.
+            var auctions = new[]
+            {
+                ("N", 2, BothMajors, "1NT"), ("N", 4, BothMajors, "1NT Pass Pass"),
+                ("N", 4, Adv4S3H, "1NT 2C Pass"), ("N", 2, OneSuitedSpades, "1NT 2C Pass 2D Pass"),
+                ("N", 4, Adv5SpadesBust, "1NT X Pass"), ("N", 2, BothMajors, "1H"),
+                ("N", 4, Adv4S3H, "1NT 2C 2D"), ("N", 4, Adv4S3H, "1NT X XX"),
+            };
+            foreach (var (dealer, seat, hand, auction) in auctions)
+            {
+                var baseline = Bid(dealer, seat, hand, auction, conventions);
+                Assert.AreEqual(baseline, Bid(dealer, seat, hand, auction,
+                    conventions == null ? null : conventions + "," + AfterPass),
+                    $"the toggle changed the answer for {auction} with {conventions}");
+            }
+        }
+
         [TestMethod]
         [DataRow("Bogus", DisplayName = "unknown convention")]
         [DataRow("Stayman", DisplayName = "a real convention this library does not offer as an option")]

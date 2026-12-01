@@ -99,11 +99,21 @@ namespace BridgeBidding
 
         private static PositionCalls Route(PositionState ps)
         {
-            // Defence to an opponent's opening is shared with the standard system.
-            if (ps.Role == PositionRole.Overcaller && ps.RoleRound == 1)
+            // Defence to an opponent's opening is shared with the standard system, including the
+            // passed-hand trigger: with the CappellettiAfterPass agreement ON a passed seat belongs
+            // on the overcall ladder, and with it OFF it does not and falls through as before.
+            if (ps.Role == PositionRole.Overcaller &&
+                (ps.RoleRound == 1 || Cappelletti.AppliesAt(ps)))
             {
                 return Overcall.GetPositionCalls(ps);
             }
+
+            // A Cappelletti fundamentals position the opening structure cannot reach - the seats
+            // over a doubled or redoubled 1NT.  Precision shares its defence to an opponent's 1NT
+            // with the standard system, so a pair that configured the convention gets the agreed
+            // answer here rather than a Precision gap.
+            var fundamentals = Cappelletti.FundamentalsCalls(ps);
+            if (fundamentals != null) return fundamentals;
 
             // Our own opening bid.
             if (ps.Role == PositionRole.Opener && ps.RoleRound == 1)

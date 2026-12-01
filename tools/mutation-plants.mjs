@@ -49,11 +49,11 @@ const PLANTS = [
   },
   {
     name: 'Cappelletti gate ignores the configured convention flag',
-    guards: 'Gate_DoesNotFireWhenTheConventionIsOff and PassedHand_NoCaveatWhenTheConventionIsNotSelected',
+    guards: 'Gate_DoesNotFireWhenTheConventionIsOff, Capability_NoConventionSelectedMeansNothingIsClaimedAndNothingIsCaveated',
     file: 'BridgeBidder/Conventions/Cappelletti.cs',
     find: 'if (!ps.PairState.Conventions.PlaysCappellettiFamily)\n            {\n                return TriggerEvaluation.Outside("the partnership has not configured a Cappelletti variant");\n            }',
     repl: 'if (false)\n            {\n                return TriggerEvaluation.Outside("the partnership has not configured a Cappelletti variant");\n            }',
-    filter: 'FullyQualifiedName~Gate_DoesNotFireWhenTheConventionIsOff|FullyQualifiedName~PassedHand_NoCaveatWhenTheConventionIsNotSelected',
+    filter: 'FullyQualifiedName~Gate_DoesNotFireWhenTheConventionIsOff|FullyQualifiedName~Capability_NoConventionSelectedMeansNothingIsClaimed|FullyQualifiedName~Interference_NoConventionConfiguredMeansNothingIsClaimed',
   },
   {
     name: 'Cappelletti registered AFTER the natural overcall ladder',
@@ -80,12 +80,14 @@ const PLANTS = [
     filter: 'FullyQualifiedName~ModifiedVariant_RelayIsPassedWithHearts|FullyQualifiedName~Document_EncodesTheModifiedRelayPassAsShowingHearts',
   },
   {
-    name: 'the first-non-pass-call condition is removed from the Cappelletti gate',
+    name: 'the seat-round condition is removed from the Cappelletti gate',
     guards: 'Gate_DoesNotFireForAPassedHand and the PassedHand_* scope arms',
     file: 'BridgeBidder/Conventions/Cappelletti.cs',
-    find: '            if (ps.RoleRound != 1)\n            {\n                return TriggerEvaluation.NearMiss(GapPassedHand);\n            }\n',
-    repl: '',
-    filter: 'FullyQualifiedName~Gate_DoesNotFireForAPassedHand|FullyQualifiedName~PassedHand_',
+    // Removing it makes a passed hand an unpassed trigger position, which is the byte-identical
+    // regression the default exists to prevent.
+    find: '                if (ps.RoleRound == 1)\n                {\n                    return TriggerEvaluation.Fire(DirectSeat(ps)',
+    repl: '                if (true)\n                {\n                    return TriggerEvaluation.Fire(DirectSeat(ps)',
+    filter: 'FullyQualifiedName~Gate_DoesNotFireForAPassedHand|FullyQualifiedName~PassedHand_AgreementOff|FullyQualifiedName~Redouble_|FullyQualifiedName~DoubledOneNotrump_',
   },
   {
     name: 'bid-suit registration floor lowered 2 -> 0 (artificial reads as natural)',
@@ -474,8 +476,8 @@ const PLANTS = [
     file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
     // The export has to be self-describing about where the convention does NOT fire.  A probe
     // that answers true everywhere would advertise a passed hand as a Cappelletti position.
-    find: '                    evaluation.Applies, evaluation.Reason, evaluation.Gap));',
-    repl: '                    true, evaluation.Reason, evaluation.Gap));',
+    find: '                    evaluation.Applies, evaluation.Reason, evaluation.Gap, evaluation.Position));',
+    repl: '                    true, evaluation.Reason, evaluation.Gap, evaluation.Position));',
     filter: 'FullyQualifiedName~Document_TriggerProbesRecordBothFiringAndNonFiringPositions',
   },
   {
@@ -506,12 +508,65 @@ const PLANTS = [
   // plant below breaks one step of that reporting chain, and each is guarded by an arm that reads
   // the gap back off the call the engine actually produced.
   {
-    name: 'a passed hand over a live 1NT is no longer named as outside the agreement',
-    guards: 'PassedHand_IsOutsideTheAgreementAndTheCallSaysSo and the passed-hand caveat arms',
+    name: 'the doubled-1NT gate reads a neighbours last call instead of the contract Risk',
+    guards: 'Redouble_TheGateReadsTheContractRiskNotANeighboursLastCall',
     file: 'BridgeBidder/Conventions/Cappelletti.cs',
-    find: '                return TriggerEvaluation.NearMiss(GapPassedHand);',
-    repl: '                return TriggerEvaluation.Outside("not the first non-pass call");',
-    filter: 'FullyQualifiedName~PassedHand_|FullyQualifiedName~Capability_APassedHandIsSelectedButNotApplicable',
+    // This is the inert guard the fundamentals work replaced.  Only our own side may double the
+    // opponents' contract, so RHO can never be the doubler at this point in the auction: restoring
+    // it makes the redoubled 1NT fall out of the defensive branch and be answered as if undoubled.
+    find: '            var oneNotrumpLive = contract.Bid != null && contract.Bid.Equals(Bid._1NT);',
+    repl: '            var oneNotrumpLive = contract.Bid != null && contract.Bid.Equals(Bid._1NT) &&\n                              !ps.RightHandOpponent.Doubled;',
+    filter: 'FullyQualifiedName~Redouble_|FullyQualifiedName~DoubledOneNotrump_|FullyQualifiedName~Capability_ARedoubledOneNotrump',
+  },
+  {
+    name: 'a passed hand without the agreement is reported as a gap again instead of a modelled answer',
+    guards: 'PassedHand_AgreementOffIsModelledAndAnnotatedAsASeparateAgreement and the agreement-off arms',
+    file: 'BridgeBidder/Conventions/Cappelletti.cs',
+    // The position is a SEPARATE agreement. Turning it back into a NearMiss re-inflates the gap
+    // list, re-raises wire caveats for an answer the pair did agree, and makes StampedGaps a lie.
+    find: '                    : TriggerEvaluation.Outside(\n                        "a passed hand: the CappellettiAfterPass agreement is off, so the natural overcall ladder governs",\n                        PositionPassedHandAgreementOff);',
+    repl: '                    : TriggerEvaluation.NearMiss(GapAdvancedContinuations);',
+    filter: 'FullyQualifiedName~PassedHand_AgreementOff|FullyQualifiedName~Gaps_NoGapIsStamped|FullyQualifiedName~Capability_APassedHandWithoutTheAgreement|FullyQualifiedName~Scope_EveryPublishedGapIsClassified',
+  },
+  {
+    name: 'the published stamped-gap list is hand-kept rather than describing the stamping path',
+    guards: 'Scope_EveryPublishedGapIsClassifiedExactlyOnce and Gaps_NoGapIsStampedOnAnyCallAnywhere',
+    file: 'BridgeBidder/Conventions/Cappelletti.cs',
+    // StampedGaps is the set GapNameOf can return. Advertising one the engine never applies is the
+    // exact drift the split between the three gap classifications exists to catch.
+    find: '        public static readonly string[] StampedGaps = Array.Empty<string>();',
+    repl: '        public static readonly string[] StampedGaps = ReportedGaps;',
+    filter: 'FullyQualifiedName~Gaps_NoGapIsStamped|FullyQualifiedName~Scope_EveryPublishedGapIsClassified|FullyQualifiedName~Document_SupportIsPublishedAsDerivedFromTheEngineGapList',
+  },
+  {
+    name: 'the fundamentals completeness fact is declared instead of computed',
+    guards: 'Fundamentals_CompleteIsComputedFromTheModelledSetNotDeclared and Document_FundamentalsArePublishedAndComputedNotDeclared',
+    file: 'BridgeBidder/Conventions/Cappelletti.cs',
+    // This is the architectural defect the capability contract must not reintroduce: a literal that
+    // stays true when a position stops being modelled.
+    find: '            return (complete, produced.ToArray(), unmodelled.ToArray(), ReportedGaps.ToArray());',
+    repl: '            return (true, produced.ToArray(), unmodelled.ToArray(), ReportedGaps.ToArray());',
+    filter: 'FullyQualifiedName~Fundamentals_CompleteIsComputed|FullyQualifiedName~Fundamentals_ModelledPositionsAreDistinctAndEveryOneIsProducedByTheTable|FullyQualifiedName~Document_FundamentalsArePublishedAndComputedNotDeclared',
+  },
+  {
+    name: 'the reachability table is emptied, so completeness is proved over nothing',
+    guards: 'Fundamentals_CompleteIsComputedFromTheModelledSetNotDeclared, Document_FundamentalsArePublishedAndComputedNotDeclared',
+    file: 'BridgeBidder/Conventions/Cappelletti.cs',
+    // A complete flag derived from an empty table is vacuous. This plant turns the table into one
+    // row; every coverage assertion must then notice that the modelled set is no longer reached.
+    find: '            ("1NT", "1NT", 2, "KQJ98.AQ987.5.43", ""),\n',
+    repl: '',
+    filter: 'FullyQualifiedName~Fundamentals_|FullyQualifiedName~Document_Fundamentals|FullyQualifiedName~Gaps_NoGapIsStamped',
+  },
+  {
+    name: 'the modified variant reuses the standard table auctions instead of its own',
+    guards: 'Fundamentals_ModelledPositionsAreDistinctAndEveryOneIsProducedByTheTable, Document_FundamentalsArePublishedAndComputedNotDeclared',
+    file: 'BridgeBidder/Conventions/Cappelletti.cs',
+    // The two variants swap the one-suited and both-majors denominations. Measuring the modified
+    // variant with the standard auctions would make its fundamentals claim copied, not measured.
+    find: '            variantId == BiddingIdentifiers.ModifiedCappelletti ? row.Modified : row.Auction;',
+    repl: '            row.Auction;',
+    filter: 'FullyQualifiedName~Fundamentals_|FullyQualifiedName~Document_Fundamentals',
   },
   {
     name: 'every non-1NT opening is treated as a near miss, so every overcall gets a Cappelletti caveat',
@@ -525,70 +580,143 @@ const PLANTS = [
     filter: 'FullyQualifiedName~Scope_ANonOneNotrumpOpening|FullyQualifiedName~Scope_AOneNotrumpOvercallByAnOpponent|FullyQualifiedName~Capability_ANonCappellettiAuctionRaisesNoConventionCaveat|FullyQualifiedName~Document_TriggerProbesCarryTheEnginesReasonAndNearMissGap',
   },
   {
-    name: 'the doubled-1NT gate reads a neighbour\'s last call instead of the contract Risk',
-    guards: 'DoubledOneNotrump_TheGateReadsTheContractRiskNotANeighboursLastCall',
+    name: 'the trigger ignores whether the 1NT has been doubled or redoubled',
+    guards: 'DoubledOneNotrump_TheRungsNeverReFireOverADoubledContract, Redouble_* and DoubledOneNotrump_* in both suites',
     file: 'BridgeBidder/Conventions/Cappelletti.cs',
-    // This is the inert guard the work replaced.  Only our own side may double the opponents\'
-    // contract, so RHO can never be the doubler at this point in the gate: restoring it makes the
-    // redoubled-1NT position fall through to the passed-hand gap instead.
-    find: '            if (ps.BiddingState.Contract.Risk != Risk.Undoubled)',
-    repl: '            if (ps.RightHandOpponent.Doubled)',
-    filter: 'FullyQualifiedName~DoubledOneNotrump_|FullyQualifiedName~Capability_ARedoubledOneNotrump',
+    // The Risk condition is what keeps the artificial rungs off a doubled 1NT.  Dropping it makes
+    // the trigger fire on 1NT-X and 1NT-X-XX auctions, which is the over-claim the fundamentals
+    // work must not introduce while it is removing the under-claim.
+    find: '            if (oneNotrumpLive && ps.IsOpponentsContract && contract.Risk == Risk.Undoubled)',
+    repl: '            if (oneNotrumpLive && ps.IsOpponentsContract && contract.Risk == Risk.Doubled)',
+    filter: 'FullyQualifiedName~DoubledOneNotrump_|FullyQualifiedName~Redouble_|FullyQualifiedName~Capability_ARedoubledOneNotrump',
   },
   {
-    name: 'a redoubled 1NT is reported as ordinary interference',
-    guards: 'DoubledOneNotrump_AdvancerOverTheRedoubleIsNamedAsADoubledGapNotPlainInterference',
+    name: 'a redoubled 1NT is answered by the interference ladder instead of the defensive agreement',
+    guards: 'Redouble_AdvancerRunsOutNaturallyOrPlaysIt, Redouble_NotrumpOverTheirRedoubleIsBothMinorsRunout, Capability_ARedoubledOneNotrumpIsTheDefensiveAgreementNotAGap',
     file: 'BridgeBidder/Conventions/Cappelletti.cs',
-    find: '            return oneNotrumpItselfDoubled ? GapDoubledOrRedoubledOneNotrump : GapInterference;',
-    repl: '            return GapInterference;',
-    filter: 'FullyQualifiedName~DoubledOneNotrump_AdvancerOverTheRedouble|FullyQualifiedName~Capability_ARedoubledOneNotrump',
+    // The two contested agreements are different: over their redouble the rungs are OFF and a new
+    // suit is a natural run-out; over interference on one of our calls the rungs stay on.  Routing
+    // both to the ladder publishes an interference meaning on a redoubled 1NT.
+    find: '            return oneNotrumpItselfContested ? AdvanceOverTheirRedouble(ps) : InterferenceLadder(ps);',
+    repl: '            return InterferenceLadder(ps);',
+    filter: 'FullyQualifiedName~Redouble_|FullyQualifiedName~Interference_|FullyQualifiedName~Capability_ARedoubledOneNotrump|FullyQualifiedName~Document_FundamentalsPositionsAreActuallyBidByTheEngine',
   },
   {
     name: 'the contested guard is removed from every Cappelletti advance and rebid',
-    guards: 'Interference_OverAnOvercallIsANamedGap and Interference_OverOurContinuationIsANamedGapOnTheOvercallersRebid',
+    guards: 'the whole Interference_* group, Gaps_TheCorrectionAfterPartnerPasses and Document_FundamentalsPositionsAreActuallyBidByTheEngine',
     file: 'BridgeBidder/Conventions/Cappelletti.cs',
     // Eight positions: the five advances and the three overcaller rebids.  Without the guard the
-    // descriptive rungs answer as if uncontested and no gap is named - the silent substitution the
-    // published gap list says does not happen.
-    find: '            if (!Uncontested(ps)) return UnsupportedContinuation(ps, GapForContestedPosition(ps));\n',
+    // uncontested descriptive rungs answer a contested auction as if nothing had happened - which
+    // is the silent substitution the fundamentals work exists to remove.
+    find: '            if (!Uncontested(ps)) return ContestedPosition(ps);\n',
     repl: '',
     all: true,
-    filter: 'FullyQualifiedName~Interference_|FullyQualifiedName~DoubledOneNotrump_AdvancerOverTheRedouble|FullyQualifiedName~Gaps_EveryStampedGapIsProducedBySomeReachablePosition',
+    filter: 'FullyQualifiedName~Interference_|FullyQualifiedName~Gaps_TheCorrectionAfterPartnerPasses|FullyQualifiedName~Document_TriggerProbesRecordBothFiringAndNonFiringPositions',
   },
   {
-    name: 'the system dispatcher stops stamping near-miss positions',
-    guards: 'PassedHand_IsOutsideTheAgreementAndTheCallSaysSo and DoubledOneNotrump_OvercallersSecondTurnIsNamedAndStillLegal',
+    name: "the interference double reads the opponents' suit from LastShownSuit instead of the contract",
+    guards: 'Interference_DoubleIsTakeoutOfTheUnbidSuits, Interference_CueBidOfTheirSuitIsTheAskTheyAgreedUncontested',
+    file: 'BridgeBidder/Conventions/Cappelletti.cs',
+    // PairState.LastShownSuit also moves when a notrump bid publishes its longest suit, so a cue-bid
+    // derived from it lands in the wrong denomination - or in none.  The contract is the only record
+    // of which suit the opponents actually named.
+    find: '            if (contract.Bid is Bid bid && bid.Suit is Suit suit && ps.IsOpponentsContract)\n            {\n                return suit;\n            }\n            return null;',
+    repl: '            return ps.OppsPairState.LastShownSuit;',
+    filter: 'FullyQualifiedName~Interference_CueBid|FullyQualifiedName~Interference_DoubleIsTakeout|FullyQualifiedName~Interference_CueBidAboveTheThreeLevel',
+  },
+  {
+    name: 'the cue-bid ask is offered at any level, including a four-level slam move',
+    guards: 'Interference_CueBidAboveTheThreeLevelIsNotOfferedAsAnAsk',
+    file: 'BridgeBidder/Conventions/Cappelletti.cs',
+    // Slam exploration stays a published exclusion. A four-level cue-bid is not a relay, so offering
+    // it as one would bid an agreement the pair never made while the gap list says it is excluded.
+    find: '            if (cue.Level > 3) return null;',
+    repl: '            // planted: the level cap on the cue-bid ask removed',
+    filter: 'FullyQualifiedName~Interference_CueBidAboveTheThreeLevel|FullyQualifiedName~Interference_NewSuitIsNatural',
+  },
+  {
+    name: "the overcaller's contested answer is capped like a natural overcall, so a force cannot be answered",
+    guards: 'Interference_OvercallersRebidOverTheirInterferenceResolvesTheAsk',
+    file: 'BridgeBidder/Conventions/Cappelletti.cs',
+    // Over the overcaller these suit rungs ANSWER partner's ask, so they must not carry the 0-10
+    // competitive cap: a 13-count would have no way to name its suit and the force would be passed.
+    find: '                    ? Shows(bid, Shape(suit, minLength, 13))\n                    : Shows(bid, Shape(suit, 5, 13));',
+    repl: '                    ? Shows(bid, Shape(suit, minLength, 13), Points(NonForcingSuitRange))\n                    : Shows(bid, Shape(suit, 5, 13));',
+    filter: 'FullyQualifiedName~Interference_OvercallersRebid',
+  },
+  {
+    name: 'the system dispatcher stops annotating the passed-hand agreement-off note',
+    guards: 'PassedHand_AgreementOffIsModelledAndAnnotatedAsASeparateAgreement, PassedHand_PrecisionPairGetsTheSameToggleAndNoGap, Capability_APassedHandWithoutTheAgreement',
     file: 'BridgeBidder/LCStandard/LCStandard.cs',
-    // These positions never reach InitiateConvention, so the dispatcher stamp is the only thing
-    // that can tell a consumer the natural call it just received is not the agreement.
+    // This position never reaches InitiateConvention, so the dispatcher is the only thing that can
+    // tell the pair which agreement governed the natural call they were just handed.
     find: '            Cappelletti.MarkOutsideTriggerScope(calls, ps);\n            return calls;',
     repl: '            return calls;',
-    filter: 'FullyQualifiedName~PassedHand_IsOutsideTheAgreementAndTheCallSaysSo|FullyQualifiedName~DoubledOneNotrump_OvercallersSecondTurn|FullyQualifiedName~Capability_APassedHandIsSelectedButNotApplicable',
+    filter: 'FullyQualifiedName~PassedHand_AgreementOffIsModelledAndAnnotated|FullyQualifiedName~PassedHand_PrecisionPairGetsTheSameToggle|FullyQualifiedName~Capability_APassedHandWithoutTheAgreement',
   },
   {
-    name: 'a Precision pair is not told its Cappelletti agreement is also out of scope',
-    guards: 'PassedHand_PrecisionAlsoStampsTheCappellettiGap',
+    name: 'a Precision pair loses the Cappelletti passed-hand and fundamentals routing',
+    guards: 'PassedHand_PrecisionPairGetsTheSameToggleAndNoGap',
     file: 'BridgeBidder/Precision/PrecisionClub.cs',
     find: '            Cappelletti.MarkOutsideTriggerScope(calls, ps);\n            return calls;',
     repl: '            return calls;',
-    filter: 'FullyQualifiedName~PassedHand_PrecisionAlsoStampsTheCappellettiGap',
+    filter: 'FullyQualifiedName~PassedHand_PrecisionPairGetsTheSameToggle',
+  },
+  {
+    name: 'the passed-hand routing fires the overcall ladder whether or not the agreement is on',
+    guards: 'PassedHand_AgreementOffAnswersExactlyAsIfNoConventionWereConfigured, PassedHand_AgreementOffIsModelledAndAnnotatedAsASeparateAgreement',
+    file: 'BridgeBidder/LCStandard/LCStandard.cs',
+    // The default-false half of the contract lives here as well as in the gate: if the dispatcher
+    // routes every passed overcaller to the convention ladder, a pair that never agreed the toggle
+    // gets artificial bids, and the existing requests stop being byte-identical.
+    find: '                     (ps.RoleRound == 1 || Cappelletti.AppliesAt(ps)))',
+    repl: '                     (ps.RoleRound == 1 || ps.IsPassedHand))',
+    filter: 'FullyQualifiedName~PassedHand_AgreementOff|FullyQualifiedName~Capability_APassedHandWithoutTheAgreement|FullyQualifiedName~Legacy_',
+  },
+  {
+    name: 'the passed hand is offered the penalty double instead of the takeout',
+    guards: 'PassedHand_AgreementOnDoubleIsTakeoutAndNeverAValuesDouble, PassedHand_AgreementOnAppliesTheRungsOfItsOwnVariant',
+    file: 'BridgeBidder/Conventions/Cappelletti.cs',
+    // The one principled difference for a passed hand. Inverting the branch gives a hand that has
+    // already denied opening values a values double, which is the lie the agreement exists to avoid.
+    find: '            if (ps.IsPassedHand)\n            {\n                // The pass already denied opening values',
+    repl: '            if (false)\n            {\n                // The pass already denied opening values',
+    filter: 'FullyQualifiedName~PassedHand_AgreementOnDoubleIsTakeout|FullyQualifiedName~PassedHand_AgreementOnAppliesTheRungs',
+  },
+  {
+    name: 'the CappellettiAfterPass toggle does not reach the gate',
+    guards: 'PassedHand_AgreementOnAppliesTheRungsOfItsOwnVariant, Config_CappellettiAfterPassIsParseableAlongsideExactlyOneVariant',
+    file: 'BridgeBidder/Conventions/Cappelletti.cs',
+    find: '                return ps.PairState.Conventions.CappellettiAfterPass\n                    ? TriggerEvaluation.Fire(PositionPassedHand)',
+    repl: '                return ps.PairState.Conventions.ModifiedCappelletti && false\n                    ? TriggerEvaluation.Fire(PositionPassedHand)',
+    filter: 'FullyQualifiedName~PassedHand_AgreementOn|FullyQualifiedName~Config_CappellettiAfterPass|FullyQualifiedName~Capability_APassedHandWithTheAgreement',
+  },
+  {
+    name: 'the after-pass token is accepted on its own, with no variant',
+    guards: 'Config_CappellettiAfterPassAloneIsRejected, ConventionSet.Parse rejection surfaced as HTTP 400',
+    file: 'BridgeBidder/BiddingConfiguration.cs',
+    // The token MODIFIES a variant. Accepting it alone would let a front end send an agreement the
+    // engine has no rungs to apply, and the definitions document says it is rejected.
+    find: '                if (companions != 1)',
+    repl: '                if (false)',
+    filter: 'FullyQualifiedName~Config_CappellettiAfterPass|FullyQualifiedName~Document_PublishesTheAfterPassAgreementTokenAndItsRule',
   },
   {
     name: 'the gap reader is decoupled from the stamp the engine writes',
-    guards: 'Gaps_GapNameOfIsNullForACallInsideTheAgreement and PassedHand_IsOutsideTheAgreementAndTheCallSaysSo',
+    guards: 'Gaps_GapNameOfIsNullForACallInsideTheAgreement, Gaps_NoGapIsStampedOnAnyCallAnywhere',
     file: 'BridgeBidder/Conventions/Cappelletti.cs',
     // Both directions fail at once: a call inside the agreement starts matching, and the stamped
-    // fall-throughs stop matching, because the reader is looking for the wrong prefix.
+    // notes stop matching, because the reader is looking for the wrong prefix.
     find: '                if (!annotation.Text.StartsWith(UserText.CappellettiUnsupported, StringComparison.Ordinal)) continue;',
     repl: '                if (!annotation.Text.StartsWith(UserText.Cappelletti, StringComparison.Ordinal)) continue;',
-    filter: 'FullyQualifiedName~Gaps_GapNameOfIsNullForACallInsideTheAgreement|FullyQualifiedName~PassedHand_IsOutsideTheAgreementAndTheCallSaysSo',
+    filter: 'FullyQualifiedName~Gaps_GapNameOfIsNullForACallInsideTheAgreement|FullyQualifiedName~Gaps_NoGapIsStampedOnAnyCallAnywhere|FullyQualifiedName~PassedHand_AgreementOffIsModelledAndAnnotated',
   },
   {
     name: 'the published Cappelletti gap list is decoupled from the engine',
     guards: 'Scope_TheRegistryPublishesTheEngineGapListVerbatim and BiddingOptions_SupportIsDerivedFromTheEnginesGapLists',
     file: 'BridgeBidder/BiddingConfiguration.cs',
     find: '                return global::BridgeBidding.Cappelletti.ReportedGaps.ToArray();',
-    repl: '                return new[] { global::BridgeBidding.Cappelletti.GapInterference };',
+    repl: '                return new[] { global::BridgeBidding.Cappelletti.GapAdvancedContinuations };',
     filter: 'FullyQualifiedName~Scope_TheRegistryPublishesTheEngineGapListVerbatim|FullyQualifiedName~Capability_TheSystemAndConventionGapListsComeFromTheEngine|FullyQualifiedName~BiddingOptions_SupportIsDerivedFromTheEnginesGapLists|FullyQualifiedName~Capability_SupportIsAFunctionOfTheReportedGaps',
   },
   {
@@ -666,12 +794,22 @@ const PLANTS = [
     filter: 'FullyQualifiedName~Explain_Identifies',
   },
   {
-    name: 'the auction-level caveat is suppressed, leaving only the call-level one',
-    guards: 'Capability_APassedHandIsSelectedButNotApplicableAndTheCaveatSaysSo',
+    name: 'the near-miss gap is suppressed on the wire, so an out-of-scope auction looks clean',
+    guards: 'Capability_ANonCappellettiAuctionRaisesNoConventionCaveat, Document_TriggerProbesCarryTheEnginesReasonAndNearMissGap',
     file: 'BridgeMindBidding.Api/SuggestBidExplanation.cs',
     find: '            if (c.NearMissGap != null)',
     repl: '            if (false && c.NearMissGap != null)',
-    filter: 'FullyQualifiedName~Capability_APassedHandIsSelectedButNotApplicable',
+    filter: 'FullyQualifiedName~Capability_ANonCappellettiAuctionRaisesNoConventionCaveat|FullyQualifiedName~PassedHand_AgreementOffDoesNotLeakIntoTheUnpassedSeats|FullyQualifiedName~Gaps_NoGapIsStampedOnAnyCallAnywhere',
+  },
+  {
+    name: 'the agreement-off note is suppressed, so a natural passed-hand call looks unexplained',
+    guards: 'PassedHand_AgreementOffIsModelledAndAnnotatedAsASeparateAgreement, Capability_APassedHandWithoutTheAgreementIsModelledAndSaysSoWithoutACaveat',
+    file: 'BridgeBidder/Conventions/Cappelletti.cs',
+    // The position is modelled, but the pair is still entitled to be told WHICH agreement answered
+    // it. Removing the note leaves a natural-looking overcall with no statement against it.
+    find: '            if (PositionOf(ps) == PositionPassedHandAgreementOff)',
+    repl: '            if (false && PositionOf(ps) == PositionPassedHandAgreementOff)',
+    filter: 'FullyQualifiedName~PassedHand_AgreementOffIsModelledAndAnnotated|FullyQualifiedName~PassedHand_PrecisionPairGetsTheSameToggle|FullyQualifiedName~Capability_APassedHandWithoutTheAgreement',
   },
 
   // ── The definitions export: scope and probe evidence ────────────────────────────────────────
@@ -690,8 +828,8 @@ const PLANTS = [
     name: 'definitions export: the probed positions stop recording the near-miss gap',
     guards: 'Document_TriggerProbesCarryTheEnginesReasonAndNearMissGap and the byte pin',
     file: 'BridgeMindBidding.Api/CappellettiDefinitions.cs',
-    find: '                    evaluation.Applies, evaluation.Reason, evaluation.Gap));',
-    repl: '                    evaluation.Applies, evaluation.Reason, null));',
+    find: '                    evaluation.Applies, evaluation.Reason, evaluation.Gap, evaluation.Position));',
+    repl: '                    evaluation.Applies, evaluation.Reason, null, null));',
     filter: 'FullyQualifiedName~Document_TriggerProbesCarryTheEnginesReasonAndNearMissGap|FullyQualifiedName~Export_RegeneratedFromTheEngine',
   },
 ];

@@ -532,8 +532,12 @@ namespace BridgeMindBidding.Api.Tests
         }
 
         [TestMethod]
-        public async Task Capability_APassedHandIsSelectedButNotApplicableAndTheCaveatSaysSo()
+        public async Task Capability_APassedHandWithoutTheAgreementIsModelledAndSaysSoWithoutACaveat()
         {
+            // The DEFAULT.  The natural ladder governs, the call carries the agreement-off note, and
+            // because that is a separate agreement rather than a hole in this one, nothing is
+            // reported as a gap and no caveat is raised.  This is the arm that would go red if the
+            // passed hand were quietly re-gapped or if the note were written with the gap prefix.
             var explain = await ExplainObjectAsync(
                 PassedHandDeal, "Pass 1NT Pass Pass", "Cappelletti", "TwoOverOneGameForce");
             var convention = Convention(explain, BiddingIdentifiers.Cappelletti);
@@ -542,65 +546,105 @@ namespace BridgeMindBidding.Api.Tests
             Assert.AreEqual("Overcaller", explain.GetProperty("role").GetString());
             Assert.IsTrue(convention.GetProperty("selected").GetBoolean());
             Assert.IsFalse(convention.GetProperty("applicable").GetBoolean(),
-                "a passed hand was reported as inside the trigger scope");
-            Assert.IsFalse(convention.GetProperty("supported").GetBoolean());
-            Assert.AreEqual(Cappelletti.GapPassedHand, convention.GetProperty("nearMissGap").GetString());
-            Assert.AreEqual(Cappelletti.GapPassedHand, convention.GetProperty("gap").GetString());
+                "the artificial rungs fired for a passed hand that never agreed them");
+            Assert.AreEqual(JsonValueKind.Null, convention.GetProperty("nearMissGap").ValueKind,
+                "the agreement-off passed hand is still reported as a near miss");
+            Assert.AreEqual(JsonValueKind.Null, convention.GetProperty("gap").ValueKind,
+                "the agreement-off passed hand is still reported as a gap");
             StringAssert.Contains(convention.GetProperty("applicabilityReason").GetString(), "passed hand");
 
-            Assert.IsTrue(explain.GetProperty("outsideSelectedConvention").GetBoolean(),
-                "the honest-reporting flag was not raised for a natural call in a selected convention's shape");
+            Assert.IsFalse(explain.GetProperty("outsideSelectedConvention").GetBoolean(),
+                "a modelled answer raised the honest-reporting flag as if it were a hole");
+            Assert.AreEqual(0, explain.GetProperty("caveats").GetArrayLength(),
+                "the agreement-off passed hand still raises caveats: " +
+                string.Join(" | ", explain.GetProperty("caveats").EnumerateArray().Select(e => e.GetString()!)));
 
-            var caveatList = explain.GetProperty("caveats").EnumerateArray()
-                .Select(e => e.GetString()!).ToList();
-            Assert.AreEqual(2, caveatList.Count,
-                "a passed hand must raise both the auction-level and the call-level caveat: " +
-                string.Join(" | ", caveatList));
-            var caveats = string.Join(" | ", caveatList);
-            StringAssert.Contains(caveats, "outside its trigger scope",
-                "the auction-level caveat is missing");
-            StringAssert.Contains(caveats, "NOT part of Cappelletti",
-                "the call-level caveat is missing");
-            StringAssert.Contains(caveats, "natural overcall ladder",
-                "the caveat does not say what the engine answered with instead");
+            // The note itself is on the call, under a prefix distinct from the gap prefix.
+            var annotations = explain.GetProperty("meaning").GetProperty("annotations")
+                .EnumerateArray().Select(a => a.GetProperty("text").GetString()!).ToList();
+            Assert.IsTrue(annotations.Any(t =>
+                    t.StartsWith(UserText.CappellettiAfterPassOff, StringComparison.Ordinal)),
+                "the call does not say the after-pass agreement is off: " + string.Join(" | ", annotations));
+            Assert.IsFalse(annotations.Any(t =>
+                    t.StartsWith(UserText.CappellettiUnsupported, StringComparison.Ordinal)),
+                "the agreement-off note was written with the unsupported-gap prefix, so a consumer " +
+                "cannot tell a modelled answer from a hole");
         }
 
         [TestMethod]
-        public async Task Capability_InterferenceOverOurBidIsReportedAsAnUnsupportedContinuation()
+        public async Task Capability_APassedHandWithTheAgreementIsApplicableAndSupported()
+        {
+            // The toggle on the wire: same auction, same seat, different agreement, and the response
+            // says the convention IS in force with no gap and no caveat.
+            var explain = await ExplainObjectAsync(PassedHandDeal, "Pass 1NT Pass Pass",
+                "Cappelletti,CappellettiAfterPass", "TwoOverOneGameForce");
+            var convention = Convention(explain, BiddingIdentifiers.Cappelletti);
+
+            Assert.IsTrue(convention.GetProperty("selected").GetBoolean());
+            Assert.IsTrue(convention.GetProperty("applicable").GetBoolean(),
+                "the after-pass agreement did not make the passed hand applicable");
+            Assert.IsTrue(convention.GetProperty("supported").GetBoolean(),
+                "a passed hand inside the agreement was reported as unsupported");
+            Assert.AreEqual(JsonValueKind.Null, convention.GetProperty("gap").ValueKind);
+            Assert.AreEqual(JsonValueKind.Null, convention.GetProperty("nearMissGap").ValueKind);
+            Assert.IsFalse(explain.GetProperty("outsideSelectedConvention").GetBoolean());
+            Assert.AreEqual(0, explain.GetProperty("caveats").GetArrayLength());
+
+            // And the call it made is the convention's own rung, alerted as such.
+            var meaning = explain.GetProperty("meaning");
+            Assert.AreEqual("2C", meaning.GetProperty("engineToken").GetString(),
+                "the passed hand did not bid the one-suited rung");
+            Assert.IsTrue(meaning.GetProperty("artificial").GetBoolean(),
+                "the passed hand's artificial 2C is not marked artificial");
+        }
+
+        [TestMethod]
+        public async Task Capability_InterferenceOverOurBidIsAnAgreementNotAnUnsupportedContinuation()
         {
             var explain = await ExplainObjectAsync(AdvancerDeal, "1NT 2C 2D", "Cappelletti", "TwoOverOneGameForce");
             var convention = Convention(explain, BiddingIdentifiers.Cappelletti);
 
             Assert.IsTrue(convention.GetProperty("selected").GetBoolean());
-            Assert.IsFalse(convention.GetProperty("supported").GetBoolean());
-            Assert.AreEqual(Cappelletti.GapInterference, convention.GetProperty("gap").GetString());
-            Assert.IsTrue(explain.GetProperty("outsideSelectedConvention").GetBoolean());
+            Assert.AreEqual(JsonValueKind.Null, convention.GetProperty("gap").ValueKind,
+                "ordinary interference is still stamped as a gap on the wire");
+            Assert.IsFalse(explain.GetProperty("outsideSelectedConvention").GetBoolean(),
+                "a modelled interference answer was flagged as outside the selected convention");
+            Assert.AreEqual(0, explain.GetProperty("caveats").GetArrayLength(),
+                "interference still raises caveats: " +
+                string.Join(" | ", explain.GetProperty("caveats").EnumerateArray().Select(e => e.GetString()!)));
 
-            var caveats = string.Join(" | ", explain.GetProperty("caveats")
-                .EnumerateArray().Select(e => e.GetString()!));
-            StringAssert.Contains(caveats, "NOT part of Cappelletti");
-            StringAssert.Contains(caveats, Cappelletti.GapInterference);
+            // The trigger itself is not what applies here - this is an ADVANCE - and the wire says so.
+            Assert.IsFalse(convention.GetProperty("applicable").GetBoolean());
+            StringAssert.Contains(convention.GetProperty("applicabilityReason").GetString(),
+                "not the trigger position",
+                "the wire does not say which half of the agreement answered this seat");
         }
 
         [TestMethod]
-        public async Task Capability_ARedoubledOneNotrumpIsReportedAsItsOwnGapNotPlainInterference()
+        public async Task Capability_ARedoubledOneNotrumpIsTheDefensiveAgreementNotAGap()
         {
             var explain = await ExplainObjectAsync(AdvancerDeal, "1NT X XX", "Cappelletti", "TwoOverOneGameForce");
             var convention = Convention(explain, BiddingIdentifiers.Cappelletti);
 
-            Assert.AreEqual(Cappelletti.GapDoubledOrRedoubledOneNotrump,
-                convention.GetProperty("gap").GetString(),
-                "a redoubled 1NT was reported as ordinary interference");
-            Assert.AreNotEqual(Cappelletti.GapInterference, convention.GetProperty("gap").GetString());
-            Assert.IsTrue(explain.GetProperty("outsideSelectedConvention").GetBoolean(),
-                "the honest-reporting flag was not raised over a redoubled 1NT");
+            Assert.AreEqual(JsonValueKind.Null, convention.GetProperty("gap").ValueKind,
+                "a redoubled 1NT is still reported as a gap");
+            Assert.IsFalse(explain.GetProperty("outsideSelectedConvention").GetBoolean(),
+                "the honest-reporting flag was raised for a modelled defensive agreement");
 
             // The advancer's seat is not the overcaller's, so the TRIGGER gate is not what excludes
-            // it - the contested-position gap is.  Both facts stay visible and distinct.
+            // it - the rungs are off by agreement and the defensive structure answers.  The wire has
+            // to say WHICH half answered, or a consumer cannot tell a defensive agreement from a gap.
             Assert.IsFalse(convention.GetProperty("applicable").GetBoolean());
-            StringAssert.Contains(convention.GetProperty("applicabilityReason").GetString(), "not the overcaller");
+            StringAssert.Contains(convention.GetProperty("applicabilityReason").GetString(),
+                "not the trigger position",
+                "the wire does not name the half of the agreement that answered this seat");
+            StringAssert.Contains(convention.GetProperty("applicabilityReason").GetString(),
+                Cappelletti.PositionAdvancerOverTheirRedouble,
+                "the wire does not name the modelled position that answered");
+            Assert.AreEqual(0, explain.GetProperty("caveats").GetArrayLength(),
+                "a modelled defensive agreement still raises caveats");
             Assert.AreEqual("1NT redoubled", explain.GetProperty("contract").GetString(),
-                "the contract state that drives the gap is not published");
+                "the contract state that drives the agreement is not published");
         }
 
         [TestMethod]

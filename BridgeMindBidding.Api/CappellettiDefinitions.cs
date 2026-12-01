@@ -138,6 +138,13 @@ public static class CappellettiDefinitions
         json.WriteStringValue("trigger.probedPositions[] gained reason and nearMissGap, and five new probed positions (a 2NT opening, a 1NT overcall, a redoubled 1NT twice, and interference over our overcall).");
         json.WriteStringValue("variants[].registry gained supportDerivedFrom, reportedGapSource and reportedGapCount.");
         json.WriteStringValue("unsupported.cappellettiFamily gained source, reportedGapCount, stampedGaps, scopeGaps, continuationGaps and their meanings, and its support value is now derived from Cappelletti.ReportedGaps rather than declared.");
+        json.WriteStringValue("THE FUNDAMENTALS. variants[].registry.fundamentals is new: { complete, modelled[], scopeExclusions[], unmodelled[], reachablePositionCount, measuredBy, invariant, supportRelationship }. complete is COMPUTED by replaying Cappelletti.ReachablePositions through Cappelletti.EvaluateTrigger, never declared and never read off the emptiness of the gap list. registry.support is unchanged and stays 'partial' while the two scope exclusions remain - fundamentals.complete and support answer different questions, which is the point of publishing both.");
+        json.WriteStringValue("Cappelletti.ReportedGaps shrank from five names to two: a passed hand, opponent interference over our convention calls, and a doubled or redoubled 1NT are modelled positions now, not gaps. stampedGaps is accordingly empty, and Cappelletti.GapNameOf returns null for every call the engine can produce.");
+        json.WriteStringValue("The passed hand is a trigger when the CappellettiAfterPass agreement is on, and its double is takeout of the unbid suits with no penalty rung offered; with the agreement off - the default, so every existing request is byte-identical - the natural ladder governs and the call is annotated 'Cappelletti not agreed for a passed hand' under a prefix distinct from the unsupported-gap prefix, so the annotation is not readable as a gap.");
+        json.WriteStringValue("Ordinary interference is now answered by an agreed ladder in both directions: double = takeout of the unbid suits, pass = nothing to describe, new suit = natural 5+ non-forcing, cue-bid of their suit = the relay/ask made in their suit (only at or below the three level), 2NT = natural competitive invite, and over their DOUBLE the convention stays on with redouble = 10+.");
+        json.WriteStringValue("The doubled and redoubled 1NT gained positions over their redouble (pass = to play, new suit = natural weak run-out 5+, 2NT = both minors run-out) and on the doubler's second turn (pass = leave it in, new suit = light natural escape). No artificial meaning is forced onto those auctions, and double-of-the-redouble is not offered because it is an illegal call.");
+        json.WriteStringValue("variantDiscriminator gained scopeModifiers[] - CappellettiAfterPass with its requiresExactlyOneOf, defaultWhenAbsent and meaning - because the token is illegal on its own and so is not advertised as a selectable convention.");
+        json.WriteStringValue("trigger.engineConditions reordered to match the gate, triggersOn gained the two agreed passed-hand seats, doesNotTriggerOn now says what the doubled/reordered and passed-hand positions ARE rather than that they are unsupported, and trigger.probedPositions[] gained modelledPosition plus three new probed positions (after-pass agreement on, their double of our overcall, their bid over our relay).");
         json.WriteEndArray();
         json.WriteString("method",
             "Every structural field is measured from the engine: roles by probing nine archetypal " +
@@ -174,6 +181,38 @@ public static class CappellettiDefinitions
             json.WriteStartArray("aliases");
             foreach (var alias in BiddingIdentifiers.AliasesForConvention(id)) json.WriteStringValue(alias);
             json.WriteEndArray();
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
+
+        // Scope modifiers: tokens that change WHICH seats an agreement reaches rather than selecting
+        // a new agreement.  Published here, and not inside canonicalValues, because a modifier is
+        // illegal on its own and GET /bidding-options advertises every conventions[] entry as
+        // something a caller may send alone.
+        json.WriteStartArray("scopeModifiers");
+        foreach (var modifier in BiddingIdentifiers.ConventionModifiers)
+        {
+            json.WriteStartObject();
+            json.WriteString("id", modifier);
+            json.WriteStartArray("requiresExactlyOneOf");
+            foreach (var required in BiddingIdentifiers.RequiresExactlyOneOf(modifier))
+                json.WriteStringValue(required);
+            json.WriteEndArray();
+            json.WriteString("defaultWhenAbsent", "false");
+            json.WriteString("meaning",
+                "Whether the artificial rungs also apply to a seat that opened with Pass, defending " +
+                "an opponent's 1NT. It is a separate partnership agreement, not a setting of the " +
+                "variant: pairs differ, and applying it unasked would redefine 2C/2D for the pairs " +
+                "that never agreed it. With it off - the default - the natural/competitive ladder " +
+                "governs the passed hand and the engine annotates the call as such, which is a " +
+                "modelled answer and not a gap. With it on, the rungs apply exactly as for an " +
+                "unpassed hand for that variant, with one principled difference: the passed hand's " +
+                "DOUBLE IS TAKEOUT of the unbid suits and the penalty/values rung is never offered, " +
+                "because the pass already denied opening values.");
+            json.WriteString("rejectedWhen",
+                "sent on its own, or sent with both variants: BiddingIdentifiers.IncompatiblePairs " +
+                "and BiddingIdentifiers.ModifierDependencies, both enforced by ConventionSet.Parse, " +
+                "which POST /suggest-bid surfaces as HTTP 400.");
             json.WriteEndObject();
         }
         json.WriteEndArray();
@@ -295,7 +334,43 @@ public static class CappellettiDefinitions
         json.WriteStartArray("unsupportedContinuations");
         foreach (var gap in BiddingIdentifiers.UnsupportedContinuationsForConvention(id)) json.WriteStringValue(gap);
         json.WriteEndArray();
+
+        // ── fundamentals: the independently measured completeness fact ──
+        // NOT derived from the emptiness of the gap list, and NOT declared.  The engine replays its
+        // own reachable-position table through EvaluateTrigger and reports which positions it
+        // actually names; complete is the outcome of that replay.  A consumer's gate reads this
+        // instead of `support`, because support stays partial while the two legitimate scope
+        // exclusions exist - those exclusions are agreements the pair never made, not holes.
+        var fundamentals = Cappelletti.FundamentalsReport(id);
+        json.WriteStartObject("fundamentals");
+        json.WriteBoolean("complete", fundamentals.complete);
+        json.WriteStartArray("modelled");
+        foreach (var position in fundamentals.modelled) json.WriteStringValue(position);
+        json.WriteEndArray();
+        json.WriteStartArray("scopeExclusions");
+        foreach (var exclusion in fundamentals.scopeExclusions) json.WriteStringValue(exclusion);
+        json.WriteEndArray();
+        json.WriteNumber("reachablePositionCount", Cappelletti.ReachablePositions.Length);
+        json.WriteStartArray("unmodelled");
+        foreach (var gap in fundamentals.unmodelled) json.WriteStringValue(gap);
+        json.WriteEndArray();
+        json.WriteString("measuredBy",
+            "BridgeBidding.Cappelletti.FundamentalsReport(variantId) - it replays " +
+            "BridgeBidding.Cappelletti.ReachablePositions through Cappelletti.EvaluateTrigger and " +
+            "reports the positions the gate actually names. Computed, never declared.");
+        json.WriteString("invariant",
+            "complete is true exactly when every reachable position names a position, every name " +
+            "produced is in Cappelletti.ModelledPositions, and the table covers that set. An unmodelled " +
+            "reachable position therefore makes this false by itself, and a variant with an unmodelled " +
+            "position must not be selectable.");
+        json.WriteString("supportRelationship",
+            "fundamentals.complete and registry.support answer different questions and must not be " +
+            "collapsed: support stays 'partial' while the two scope exclusions remain, because " +
+            "support is derived from Cappelletti.ReportedGaps and those exclusions are positions the " +
+            "pair legitimately never agreed, not gaps in what this build bids.");
         json.WriteEndObject();
+        json.WriteEndObject();
+
 
         WriteTrigger(json, m);
 
@@ -386,16 +461,29 @@ public static class CappellettiDefinitions
             json.WriteString("reason", probe.Reason);
             if (probe.NearMissGap != null) json.WriteString("nearMissGap", probe.NearMissGap);
             else json.WriteNull("nearMissGap");
+            // The position the engine says it is bidding.  Null means this family has nothing to say
+            // about the seat, which after the fundamentals work is only ever a non-1NT opening or an
+            // unpassed-seat statement - never an interference or doubled-1NT position.
+            if (probe.ModelledPosition != null) json.WriteString("modelledPosition", probe.ModelledPosition);
+            else json.WriteNull("modelledPosition");
             json.WriteEndObject();
         }
         json.WriteEndArray();
 
         json.WriteString("reachedByProbe",
             m.TriggerProbes.Any(p => p.Applies)
-                ? "The trigger fires in both the direct and the balancing seat, and does not fire for a " +
-                  "passed hand, over a suit opening, over a 1NT that is no longer the contract, or on the " +
-                  "overcaller's second call."
+                ? "The trigger fires in both the direct and the balancing seat, and - only with the " +
+                  "CappellettiAfterPass agreement - for a passed hand in the balancing seat. It does not " +
+                  "fire for a passed hand without that agreement, over a suit opening, over a 1NT that is " +
+                  "no longer the contract or is our own, on the overcaller's second call, or over a " +
+                  "doubled or redoubled 1NT."
                 : "No probed position reached the trigger; the engine gate has changed.");
+        json.WriteString("probeColumns",
+            "cappellettiApplies says whether the ARTIFICIAL rungs are the agreement for this seat. " +
+            "modelledPosition names what the engine does bid here when the family reaches it, so a " +
+            "position that is answered by the interference ladder or the defensive agreement is still " +
+            "reported even though cappellettiApplies is false; nearMissGap is the published gap this " +
+            "seat falls into, and is null for every modelled position.");
         json.WriteEndObject();
     }
 
@@ -730,7 +818,7 @@ public static class CappellettiDefinitions
 
     private sealed record TriggerProbe(
         string Label, string Dealer, string Seat, string Auction, bool Applies,
-        string Reason, string? NearMissGap);
+        string Reason, string? NearMissGap, string? ModelledPosition);
 
     private sealed class OvercallMeasurement
     {
@@ -1008,44 +1096,51 @@ public static class CappellettiDefinitions
 
     private static List<TriggerProbe> ProbeTriggerPositions(string variantId)
     {
-        // Labels are load-bearing: CappellettiDefinitionsExportTests selects the passed-hand and
-        // the balancing-seat probes by substring, so neither phrase may appear in any other label.
-        var probes = new (string Label, string Dealer, int Seat, string Auction)[]
+        // Labels are load-bearing: CappellettiDefinitionsExportTests selects the passed-hand, the
+        // after-pass and the balancing-seat probes by substring, so those phrases may appear in one
+        // label each.  The toggle rows say "after-pass" rather than "passed hand" for that reason.
+        // The fifth field overrides the convention specification; empty means this variant alone.
+        var probes = new (string Label, string Dealer, int Seat, string Auction, string Modifiers)[]
         {
-            ("direct seat, dealer North", "N", 2, "1NT"),
-            ("direct seat, dealer East", "E", 2, "1NT"),
-            ("direct seat, dealer South", "S", 2, "1NT"),
-            ("direct seat, dealer West", "W", 2, "1NT"),
-            ("balancing seat", "N", 4, "1NT Pass Pass"),
-            ("passed hand: opened with Pass, RoleRound is 2", "W", 1, "Pass 1NT Pass Pass"),
-            ("opponent opened 1H, not 1NT", "N", 2, "1H"),
-            ("opponent opened 1C, not 1NT", "N", 2, "1C"),
-            ("opponent opened 2NT, not 1NT", "N", 2, "2NT"),
-            ("the opponents' 1NT is an OVERCALL of our opening, not an opening", "N", 4, "1D Pass 1NT"),
-            ("1NT is no longer the contract: they transferred", "N", 2, "1NT Pass 2H"),
-            ("overcaller's second call, not the first", "N", 2, "1NT Pass Pass 2C Pass Pass"),
-            ("our side opened: 1NT is our contract", "N", 1, "1NT Pass"),
-            ("the opponents redoubled our penalty double", "N", 2, "1NT X Pass Pass XX"),
-            ("advancer facing a redouble of the penalty double", "N", 4, "1NT X XX"),
-            ("an opponent bid over our artificial overcall", "N", 4, "1NT 2C 2D"),
+            ("direct seat, dealer North", "N", 2, "1NT", ""),
+            ("direct seat, dealer East", "E", 2, "1NT", ""),
+            ("direct seat, dealer South", "S", 2, "1NT", ""),
+            ("direct seat, dealer West", "W", 2, "1NT", ""),
+            ("balancing seat", "N", 4, "1NT Pass Pass", ""),
+            ("passed hand: opened with Pass, RoleRound is 2", "W", 1, "Pass 1NT Pass Pass", ""),
+            ("after-pass agreement ON: the same seat with the toggle agreed", "W", 1, "Pass 1NT Pass Pass", "CappellettiAfterPass"),
+            ("opponent opened 1H, not 1NT", "N", 2, "1H", ""),
+            ("opponent opened 1C, not 1NT", "N", 2, "1C", ""),
+            ("opponent opened 2NT, not 1NT", "N", 2, "2NT", ""),
+            ("the opponents' 1NT is an OVERCALL of our opening, not an opening", "N", 4, "1D Pass 1NT", ""),
+            ("1NT is no longer the contract: they transferred", "N", 2, "1NT Pass 2H", ""),
+            ("overcaller's second call, not the first", "N", 2, "1NT Pass Pass 2C Pass Pass", ""),
+            ("our side opened: 1NT is our contract", "N", 1, "1NT Pass", ""),
+            ("the opponents redoubled our penalty double", "N", 2, "1NT X Pass Pass XX", ""),
+            ("advancer facing a redouble of the penalty double", "N", 4, "1NT X XX", ""),
+            ("an opponent bid over our artificial overcall", "N", 4, "1NT 2C 2D", ""),
+            ("an opponent doubled our artificial overcall", "N", 4, "1NT 2C X", ""),
+            ("an opponent bid over our relay", "N", 2, "1NT 2C Pass 2D 3C", ""),
         };
 
         var result = new List<TriggerProbe>();
-        foreach (var (label, dealer, seat, auction) in probes)
+        foreach (var (label, dealer, seat, auction, modifiers) in probes)
         {
+            var conventions = string.IsNullOrEmpty(modifiers) ? variantId : variantId + "," + modifiers;
             try
             {
-                var ps = PositionFor(DealFor(dealer, seat, AdvancerProbeHand), auction, variantId);
+                var ps = PositionFor(DealFor(dealer, seat, AdvancerProbeHand), auction, conventions);
                 var evaluation = Cappelletti.EvaluateTrigger(ps);
                 result.Add(new TriggerProbe(label, dealer, SeatName(dealer, seat), auction,
-                    evaluation.Applies, evaluation.Reason, evaluation.Gap));
+                    evaluation.Applies, evaluation.Reason, evaluation.Gap, evaluation.Position));
             }
             catch (Exception ex)
             {
                 // A position the engine cannot even parse is not a trigger; record it honestly.
                 result.Add(new TriggerProbe(
                     label + " [probe raised " + ex.GetType().Name + "]", dealer, SeatName(dealer, seat),
-                    auction, false, "the engine could not evaluate this position: " + ex.GetType().Name, null));
+                    auction, false, "the engine could not evaluate this position: " + ex.GetType().Name,
+                    null, null));
             }
         }
         return result;

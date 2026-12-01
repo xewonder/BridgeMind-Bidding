@@ -446,12 +446,51 @@ public class CappellettiDefinitionsExportTests
             var passedHand = probes.Single(p =>
                 p.GetProperty("label").GetString()!.Contains("passed hand", StringComparison.Ordinal));
             Assert.IsFalse(passedHand.GetProperty("cappellettiApplies").GetBoolean(),
-                $"{id}: a passed hand must not trigger Cappelletti - the trigger needs RoleRound 1");
+                $"{id}: the artificial rungs must not fire for a passed hand that never agreed them");
+            Assert.AreEqual(Cappelletti.PositionPassedHandAgreementOff,
+                passedHand.GetProperty("modelledPosition").GetString(),
+                $"{id}: the agreement-off passed hand is not reported as a modelled position");
+
+            // The same seat with the toggle agreed IS a trigger, and the export has to say so - this
+            // is the fact Greta's supportGate reads.
+            var afterPass = probes.Single(p =>
+                p.GetProperty("label").GetString()!.Contains("after-pass", StringComparison.Ordinal));
+            Assert.IsTrue(afterPass.GetProperty("cappellettiApplies").GetBoolean(),
+                $"{id}: the after-pass agreement did not fire the trigger");
+            Assert.AreEqual(Cappelletti.PositionPassedHand,
+                afterPass.GetProperty("modelledPosition").GetString());
+            Assert.AreEqual(JsonValueKind.Null, afterPass.GetProperty("nearMissGap").ValueKind,
+                $"{id}: a passed hand inside the agreement was reported as a gap");
+            Assert.AreNotEqual(passedHand.GetProperty("auction").GetString(), "",
+                "the two after-pass probes must be the same auction with a different agreement");
+            Assert.AreEqual(passedHand.GetProperty("auction").GetString(),
+                afterPass.GetProperty("auction").GetString(),
+                "the toggle probe does not replay the same auction, so it proves nothing");
 
             var balancing = probes.Single(p =>
                 p.GetProperty("label").GetString()!.Contains("balancing", StringComparison.Ordinal));
             Assert.IsTrue(balancing.GetProperty("cappellettiApplies").GetBoolean(),
                 $"{id}: the balancing seat is a trigger position");
+
+            // Every interference and doubled-1NT probe must now name a modelled position, because
+            // those are fundamentals rather than holes.  This is the export-side half of the claim
+            // that GapInterference could be removed from the stampable set.
+            foreach (var label in new[]
+                     {
+                         "an opponent bid over our artificial overcall",
+                         "an opponent doubled our artificial overcall",
+                         "an opponent bid over our relay",
+                         "the opponents redoubled our penalty double",
+                         "advancer facing a redouble of the penalty double",
+                     })
+            {
+                var probe = probes.Single(p =>
+                    p.GetProperty("label").GetString()!.Contains(label, StringComparison.Ordinal));
+                Assert.AreEqual(JsonValueKind.Null, probe.GetProperty("nearMissGap").ValueKind,
+                    $"{id}: {label} is still reported as a gap");
+                Assert.AreEqual(JsonValueKind.String, probe.GetProperty("modelledPosition").ValueKind,
+                    $"{id}: {label} names no modelled position");
+            }
         }
     }
 
@@ -590,15 +629,36 @@ public class CappellettiDefinitionsExportTests
             var passedHand = probes.Single(p =>
                 p.GetProperty("label").GetString()!.Contains("passed hand", StringComparison.Ordinal));
             Assert.IsFalse(passedHand.GetProperty("cappellettiApplies").GetBoolean());
-            Assert.AreEqual(Cappelletti.GapPassedHand, passedHand.GetProperty("nearMissGap").GetString(),
-                id + ": the passed-hand probe does not name the gap the engine stamps there");
+            Assert.IsNull(Cappelletti.GapNameOf(null));   // the reader tolerates the empty case
+            Assert.AreEqual(JsonValueKind.Null, passedHand.GetProperty("nearMissGap").ValueKind,
+                id + ": the agreement-off passed hand is still reported as a gap - it is a modelled " +
+                     "answer under a separate agreement, not a hole in this one");
+            StringAssert.Contains(passedHand.GetProperty("reason").GetString(), "passed hand",
+                id + ": the reason does not say which condition decided the position");
 
             var redoubled = probes.Single(p =>
                 p.GetProperty("label").GetString()!.Contains("redoubled our penalty double", StringComparison.Ordinal));
-            Assert.IsFalse(redoubled.GetProperty("cappellettiApplies").GetBoolean());
-            Assert.AreEqual(Cappelletti.GapDoubledOrRedoubledOneNotrump,
-                redoubled.GetProperty("nearMissGap").GetString(),
-                id + ": the redoubled-1NT probe does not name its gap");
+            Assert.IsFalse(redoubled.GetProperty("cappellettiApplies").GetBoolean(),
+                "the artificial rungs re-fired over a redoubled 1NT");
+            Assert.AreEqual(JsonValueKind.Null, redoubled.GetProperty("nearMissGap").ValueKind,
+                id + ": the redoubled 1NT is still reported as a gap");
+            Assert.AreEqual(Cappelletti.PositionDoublerSecondTurn,
+                redoubled.GetProperty("modelledPosition").GetString(),
+                id + ": the doubler's second turn names the wrong position");
+
+            var advancerOverRedouble = probes.Single(p =>
+                p.GetProperty("label").GetString()!.Contains("redouble of the penalty double", StringComparison.Ordinal));
+            Assert.AreEqual(Cappelletti.PositionAdvancerOverTheirRedouble,
+                advancerOverRedouble.GetProperty("modelledPosition").GetString(),
+                id + ": the advancer over the redouble names the wrong position");
+
+            var interference = probes.Single(p =>
+                p.GetProperty("label").GetString()!.Contains("bid over our artificial overcall", StringComparison.Ordinal));
+            Assert.AreEqual(Cappelletti.PositionAdvancerOverInterference,
+                interference.GetProperty("modelledPosition").GetString(),
+                id + ": ordinary interference names the wrong position");
+            Assert.AreEqual(JsonValueKind.Null, interference.GetProperty("nearMissGap").ValueKind,
+                id + ": interference is still reported as a gap");
 
             var twoNotrump = probes.Single(p =>
                 p.GetProperty("label").GetString()!.Contains("opened 2NT", StringComparison.Ordinal));
@@ -608,6 +668,8 @@ public class CappellettiDefinitionsExportTests
             Assert.AreEqual(JsonValueKind.Null, twoNotrump.GetProperty("nearMissGap").ValueKind,
                 id + ": a 2NT opening was reported as a near miss, which would annotate every " +
                       "non-1NT auction with a Cappelletti caveat");
+            Assert.AreEqual(JsonValueKind.Null, twoNotrump.GetProperty("modelledPosition").ValueKind,
+                id + ": a 2NT opening claims a modelled Cappelletti position, which it does not have");
 
             foreach (var probe in probes)
             {
@@ -656,6 +718,154 @@ public class CappellettiDefinitionsExportTests
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The <c>fundamentals</c> object is the fact a consumer's selection gate reads, so it must be
+    /// the engine's measurement and not a copy of a wish.  Three things are pinned: that the export
+    /// matches <see cref="Cappelletti.FundamentalsReport"/> for the variant; that <c>complete</c> is
+    /// the COMPUTED relation over the modelled set rather than a literal; and that it is a different
+    /// claim from <c>support</c>, which stays partial while the scope exclusions stand.
+    /// </summary>
+    [TestMethod]
+    public void Document_FundamentalsArePublishedAndComputedNotDeclared()
+    {
+        using var doc = LoadDocument();
+        foreach (var id in new[] { Std, Mod })
+        {
+            var registry = VariantOf(doc, id).GetProperty("registry");
+            Assert.IsTrue(registry.TryGetProperty("fundamentals", out var fundamentals),
+                id + ": the registry publishes no fundamentals object");
+
+            var report = Cappelletti.FundamentalsReport(id);
+            Assert.AreEqual(report.complete, fundamentals.GetProperty("complete").GetBoolean(),
+                id + ": the exported complete is not the engine's measurement");
+            CollectionAssert.AreEqual(report.modelled.ToList(),
+                Strings(fundamentals, "modelled"),
+                id + ": the exported modelled positions are not the engine's");
+            CollectionAssert.AreEqual(report.scopeExclusions.ToList(),
+                Strings(fundamentals, "scopeExclusions"),
+                id + ": the exported scope exclusions are not Cappelletti.ReportedGaps");
+            Assert.AreEqual(0, fundamentals.GetProperty("unmodelled").GetArrayLength(),
+                id + ": the engine reports reachable positions it does not model");
+
+            // The invariant, restated on the document so a reader can check it without the source:
+            // complete iff every reachable row named a position and the names cover the set.
+            var modelled = Strings(fundamentals, "modelled");
+            var expected = fundamentals.GetProperty("unmodelled").GetArrayLength() == 0 &&
+                           modelled.Count == Cappelletti.ModelledPositions.Length &&
+                           modelled.All(Cappelletti.ModelledPositions.Contains);
+            Assert.AreEqual(expected, fundamentals.GetProperty("complete").GetBoolean(),
+                id + ": complete is not the relation over modelled/unmodelled, so it is a literal");
+            Assert.AreEqual(Cappelletti.ReachablePositions.Length,
+                fundamentals.GetProperty("reachablePositionCount").GetInt32(),
+                id + ": the exported table size is not the engine's reachability table");
+            StringAssert.Contains(fundamentals.GetProperty("measuredBy").GetString(),
+                "FundamentalsReport", id + ": fundamentals do not say where they are measured");
+
+            // And a modelled position must be something the engine can actually be shown doing,
+            // measured here rather than read out of the document: the trigger and the passed-hand
+            // seats are re-derived from SuggestBid.
+            CollectionAssert.Contains(modelled, Cappelletti.PositionTriggerDirect, id);
+            CollectionAssert.Contains(modelled, Cappelletti.PositionPassedHand, id);
+            CollectionAssert.Contains(modelled, Cappelletti.PositionAdvancerOverInterference, id);
+            CollectionAssert.Contains(modelled, Cappelletti.PositionAdvancerOverTheirRedouble, id);
+            CollectionAssert.Contains(modelled, Cappelletti.PositionDoublerSecondTurn, id);
+
+            // Support is NOT inflated by completeness: two legitimate exclusions keep it partial.
+            Assert.AreEqual("partial", registry.GetProperty("support").GetString(),
+                id + ": support changed its derivation rule");
+            Assert.AreEqual(Cappelletti.ReportedGaps.Length,
+                registry.GetProperty("reportedGapCount").GetInt32());
+            StringAssert.Contains(fundamentals.GetProperty("supportRelationship").GetString(),
+                "partial", id + ": the document does not explain that complete and support differ");
+        }
+    }
+
+    /// <summary>
+    /// The interference and doubled-1NT positions the export used to report as gaps must now be
+    /// answered as agreements, and the default must answer the same auctions NATURALLY - which is
+    /// what makes the new token additive rather than a behaviour change.
+    /// </summary>
+    [TestMethod]
+    public void Document_FundamentalsPositionsAreActuallyBidByTheEngine()
+    {
+        // Measured here from SuggestBid, not read back out of the JSON: the same three auctions the
+        // export probes must produce a call, must produce no unsupported stamp, and the passed-hand
+        // seat must change its answer only when the toggle is sent.
+        var contested = new[]
+        {
+            (4, "1NT 2C 2D", SixSpades),
+            (4, "1NT 2C X", SixSpades),
+            (2, "1NT 2C Pass 2D 3C", SixSpades),
+            (4, "1NT X XX", FiveFiveMajors),
+            (2, "1NT X Pass Pass XX", FiveFiveMajors),
+        };
+        foreach (var (seat, auction, hand) in contested)
+        {
+            var call = Bid(seat, hand, auction, Std);
+            Assert.IsFalse(string.IsNullOrWhiteSpace(call), "no call for " + auction);
+            var game = Game.Parse(Deal(seat, hand), "None");
+            game.BidSystemNS = Sys; game.BidSystemEW = Sys;
+            game.ConventionsNS = Std; game.ConventionsEW = Std;
+            game.ParseAuction(auction);
+            var details = global::BridgeBidding.BridgeBidder.SuggestCall(game);
+            Assert.IsNull(Cappelletti.GapNameOf(details),
+                auction + " is still answered with an unsupported-position stamp");
+        }
+
+        // The default still answers naturally: with the toggle off the passed hand gives the same
+        // call as a pair with no convention at all.
+        Assert.AreEqual(
+            global::BridgeBidding.BridgeBidder.SuggestBid("W:AQJ987.62.54.432 - - -", "None",
+                "Pass 1NT Pass Pass", Sys, Sys, null, null),
+            global::BridgeBidding.BridgeBidder.SuggestBid("W:AQJ987.62.54.432 - - -", "None",
+                "Pass 1NT Pass Pass", Sys, Sys, Std, Std),
+            "the default changed the passed-hand answer, so existing requests are not byte-identical");
+
+        // With the toggle on it is the convention: a weak six-card suit that the natural ladder
+        // passes now describes itself with the one-suited rung.
+        Assert.AreEqual("Pass", Bid(1, SixSpades, "Pass 1NT Pass Pass", Std),
+            "baseline: the natural ladder does not bid this hand, so the arm below proves nothing");
+        Assert.AreEqual("2C", Bid(1, SixSpades, "Pass 1NT Pass Pass", Std + ",CappellettiAfterPass"),
+            "the after-pass agreement did not apply the one-suited rung");
+        Assert.AreEqual("2D", Bid(1, SixSpades, "Pass 1NT Pass Pass", Mod + ",CappellettiAfterPass"),
+            "the modified variant's passed hand did not take the swapped denomination");
+    }
+
+    /// <summary>
+    /// The agreement token a caller sends must be published, with the rule the parser enforces, so a
+    /// front end can render the toggle instead of discovering the 400.
+    /// </summary>
+    [TestMethod]
+    public void Document_PublishesTheAfterPassAgreementTokenAndItsRule()
+    {
+        using var doc = LoadDocument();
+        var modifiers = doc.RootElement.GetProperty("variantDiscriminator")
+                            .GetProperty("scopeModifiers").EnumerateArray().ToList();
+        CollectionAssert.AreEqual(BiddingIdentifiers.ConventionModifiers.ToList(),
+            modifiers.Select(m => m.GetProperty("id").GetString()).ToList(),
+            "the exported scope modifiers are not BiddingIdentifiers.ConventionModifiers");
+
+        var toggle = modifiers.Single();
+        Assert.AreEqual(BiddingIdentifiers.CappellettiAfterPass, toggle.GetProperty("id").GetString());
+        Assert.AreEqual("false", toggle.GetProperty("defaultWhenAbsent").GetString(),
+            "the default must be published, because default-false is what keeps old requests identical");
+        CollectionAssert.AreEqual(
+            BiddingIdentifiers.RequiresExactlyOneOf(BiddingIdentifiers.CappellettiAfterPass).ToList(),
+            Strings(toggle, "requiresExactlyOneOf"),
+            "the exported requirement is not the registry's own");
+        CollectionAssert.AreEquivalent(new List<string> { Std, Mod },
+            Strings(toggle, "requiresExactlyOneOf"),
+            "the token must be legal alongside exactly one variant");
+
+        // And the rule the document states is the rule the parser applies.
+        Assert.ThrowsException<ArgumentException>(
+            () => ConventionSet.Parse(BiddingIdentifiers.CappellettiAfterPass));
+        var set = ConventionSet.Parse(Std + "," + BiddingIdentifiers.CappellettiAfterPass);
+        Assert.IsTrue(set.CappellettiAfterPass);
+        Assert.IsFalse(ConventionSet.Parse(Std).CappellettiAfterPass,
+            "the token must default to false when a caller never sends it");
+    }
 
     private static JsonElement VariantOf(JsonDocument doc, string variantId) =>
         doc.RootElement.GetProperty("variants").EnumerateArray()

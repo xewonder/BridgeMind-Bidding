@@ -1,0 +1,66 @@
+Model the Cappelletti fundamentals: passed hand, interference, doubled 1NT
+
+Per the agreed definitions (owner order 2026-12-01), the three positions that were
+reported as scope gaps are fundamentals and are now bid by the engine.
+
+Agreement token
+- New ConventionSet token CappellettiAfterPass, parsed in the same comma-separated
+  specification, legal only alongside exactly one Cappelletti variant (rejected on its own
+  by ConventionSet.Parse through ModifierDependencies, alongside the existing
+  IncompatiblePairs mechanism). Default false, so a request that never sends it is
+  byte-identical to the same request before this commit. Published as a scope MODIFIER,
+  not as a selectable convention, because it is illegal on its own.
+- BiddingIdentifiers.ConventionModifiers / RequiresExactlyOneOf / IsConventionModifier.
+
+Passed hand (was GapPassedHand)
+- With the agreement on, EvaluateTrigger fires and the artificial rungs apply exactly as
+  for an unpassed hand per variant, with one principled difference: the double is takeout
+  of the unbid suits and the penalty/values rung is never offered. With the agreement off
+  (the default) the natural ladder governs and the call is annotated under a new prefix,
+  UserText.CappellettiAfterPassOff, deliberately NOT the unsupported-gap prefix, so
+  GapNameOf reports no gap: a modelled answer, not a hole.
+- A passed hand in the DIRECT seat is unreachable in this engine (four passes end the
+  auction), so the position set carries one passed-hand name rather than two.
+
+Ordinary interference (was GapInterference)
+- Both directions, from one routing point: double = takeout of the unbid suits, pass =
+  nothing to describe, new suit = natural 5+ non-forcing, cue-bid of their suit = the
+  relay/ask the uncontested rung defines (at or below the three level, so a four-level
+  slam move is never offered as a relay), 2NT = natural competitive invite. Over their
+  DOUBLE the convention stays on: redouble = 10+, pass and the named suits keep their
+  meanings. UnsupportedContinuation is no longer reachable from any advance or rebid;
+  ContestedPosition is the single place a contested seat is routed.
+
+Applicable doubled/redoubled 1NT (was GapDoubledOrRedoubledOneNotrump)
+- 1NT-(X) penalty advance unchanged. Over their redouble: pass = to play, new suit =
+  natural weak run-out 5+, 2NT = both minors run-out. On the doubler's second turn: pass =
+  leave it in for penalty, new suit = light natural escape. No artificial meaning is
+  forced onto those auctions. Double-of-their-redouble is NOT offered because the engine
+  (correctly) refuses it as an illegal call.
+
+Capability reporting
+- ReportedGaps is now exactly GapNonOneNotrumpOpening + GapAdvancedContinuations, and
+  StampedGaps is empty because nothing is stamped any more - both stay engine-sourced.
+- New modelled-position names, a reachability table, and FundamentalsReport(variant) which
+  REPLAYS that table through EvaluateTrigger. variants[].registry.fundamentals =
+  {complete, modelled[], scopeExclusions[], unmodelled[], reachablePositionCount,
+  measuredBy, invariant, supportRelationship} is computed from it: complete is never a
+  literal and never derived from the emptiness of the gap list. registry.support is
+  unchanged and stays "partial" while the two scope exclusions stand.
+- The export gained variantDiscriminator.scopeModifiers[]; trigger.probedPositions[] gained
+  modelledPosition plus three new probed positions. cappelletti-definitions.json was
+  regenerated with BRIDGEMIND_REGENERATE_DEFINITIONS=1, not hand-edited.
+
+Tests: TestBridgeBidder 1160 -> 1167, BridgeMindBidding.Api.Tests 101 -> 105. The nine gap
+probes became assertions that the positions are MODELLED (PassedHand_AgreementOff*,
+Interference_*, Redouble_*) and were not deleted; negative arms prove the default still
+answers naturally and that bid-only payloads stay byte-identical.
+
+Mutation plants: 7 anchors pointed at fall-throughs this commit removes. They were
+replaced, not dropped, with plants for the new behaviour - the Risk condition on the
+trigger, the interference-vs-defensive routing, the cue-bid level cap, the
+LastShownSuit-vs-contract suit read, the uncapped answer to a forced ask, the dispatcher
+annotation, the passed-hand routing gate, the takeout branch, the token dependency rule,
+a hand-kept StampedGaps list and a declared-instead-of-computed complete. The plant that
+guarded the auction-level caveat for a passed hand was retargeted: that branch is now
+unreachable, so the old plant could only ever have come back green.

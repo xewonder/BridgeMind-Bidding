@@ -76,11 +76,53 @@ namespace BridgeBidding
         /// </summary>
         public const string ModifiedCappelletti = "ModifiedCappelletti";
 
+        /// <summary>
+        /// The passed-hand toggle: whether the artificial Cappelletti rungs also apply to a seat
+        /// that opened with Pass, defending an opponent's 1NT.  It is a SEPARATE partnership
+        /// agreement, which is why it is a token of its own and not a default of the variants -
+        /// pairs differ, and switching it on silently would redefine 2C/2D for the pairs that
+        /// never agreed it.
+        ///
+        /// It MODIFIES a variant rather than selecting one, so it is legal only alongside exactly
+        /// one of <see cref="Cappelletti"/> / <see cref="ModifiedCappelletti"/> and is rejected on
+        /// its own by <see cref="ConventionSet.Parse"/>.  It stays out of
+        /// <see cref="Conventions"/> for that reason: that array is the list of selectable
+        /// agreements, and every entry in it is advertised by GET /bidding-options as something a
+        /// caller may send alone.  The toggle is advertised through
+        /// <see cref="ConventionModifiers"/> instead.
+        /// </summary>
+        public const string CappellettiAfterPass = "CappellettiAfterPass";
+
         /// <summary>The convention identifiers a caller may send.</summary>
         public static readonly string[] Conventions =
         {
             Cappelletti, Hamilton, ModifiedCappelletti
         };
+
+        /// <summary>
+        /// Tokens that change the SCOPE of an agreement rather than selecting one.  Parseable in
+        /// the same comma-separated specification, never selectable on their own.
+        /// </summary>
+        public static readonly string[] ConventionModifiers =
+        {
+            CappellettiAfterPass
+        };
+
+        /// <summary>
+        /// A modifier token and the identifiers exactly one of which must accompany it.  Enforced
+        /// by <see cref="ConventionSet.Parse"/> alongside <see cref="IncompatiblePairs"/>, and
+        /// published through <see cref="RequiresExactlyOneOf"/> so a front end can show the rule
+        /// instead of discovering the 400 at bid time.
+        /// </summary>
+        public static readonly (string Modifier, string[] RequiresExactlyOneOf)[] ModifierDependencies =
+        {
+            // Sending it with BOTH variants is impossible, not merely illegal: the pair below is
+            // already rejected by IncompatiblePairs.  What this adds is that the toggle may not
+            // stand on its own, because "passed-hand Cappelletti" is meaningless with no
+            // Cappelletti rungs to extend.
+            (CappellettiAfterPass, new[] { Cappelletti, ModifiedCappelletti }),
+        };
+
 
         /// <summary>
         /// Pairs of conventions that describe the SAME calls with DIFFERENT meanings and
@@ -114,6 +156,11 @@ namespace BridgeBidding
         /// <summary>
         /// Collapses an alias onto the canonical convention identifier.  Returns null when
         /// the token is not a known convention.
+        ///
+        /// A modifier token resolves to itself: it is a recognised token a caller may send, so it
+        /// must not be reported as "Unknown convention", and it is not a variant, so it must not
+        /// collapse onto one.  <see cref="ConventionSet.Parse"/> is what turns it into a flag on
+        /// the variant it was sent with.
         /// </summary>
         public static string CanonicalConvention(string conventionId)
         {
@@ -122,8 +169,30 @@ namespace BridgeBidding
             if (Matches(trimmed, Hamilton)) return Cappelletti;
             if (Matches(trimmed, Cappelletti)) return Cappelletti;
             if (Matches(trimmed, ModifiedCappelletti)) return ModifiedCappelletti;
+            if (Matches(trimmed, CappellettiAfterPass)) return CappellettiAfterPass;
             return null;
         }
+
+        /// <summary>
+        /// True for a token that modifies an agreement's scope instead of selecting one.
+        /// </summary>
+        public static bool IsConventionModifier(string canonicalConventionId) =>
+            canonicalConventionId != null &&
+            ConventionModifiers.Contains(canonicalConventionId, StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// The identifiers exactly one of which must accompany <paramref name="canonicalModifierId"/>,
+        /// derived from <see cref="ModifierDependencies"/> so this cannot drift from the rule
+        /// <see cref="ConventionSet.Parse"/> enforces.  Empty for a token that has no dependency.
+        /// </summary>
+        public static string[] RequiresExactlyOneOf(string canonicalModifierId) =>
+            canonicalModifierId == null
+                ? Array.Empty<string>()
+                : ModifierDependencies
+                    .Where(d => Matches(d.Modifier, canonicalModifierId))
+                    .SelectMany(d => d.RequiresExactlyOneOf)
+                    .ToArray();
+
 
         /// <summary>
         /// Tokens a caller is known to send that this build deliberately refuses, with the reason.
@@ -160,9 +229,12 @@ namespace BridgeBidding
 
         /// <summary>
         /// Both Cappelletti variants report Partial because <see cref="Cappelletti.ReportedGaps"/>
-        /// is non-empty: the overcall and its advances are implemented, and the positions named
-        /// there fall through to the generic competitive ladder with the gap stamped on the call.
-        /// Empty that array - i.e. actually implement them - and this reports Full by itself.
+        /// is non-empty: it names the two positions the pair legitimately never agreed - an
+        /// opening that is not 1NT, and the advanced continuations.  The passed hand, the ordinary
+        /// interference and the doubled/redoubled 1NT are no longer in that list because the
+        /// engine now bids them; whether a variant is a FUNDAMENTAL-complete agreement is a
+        /// separate fact, <see cref="Cappelletti.FundamentalsAreComplete"/>, and it is NOT the
+        /// same question as this one.  Empty this array and <c>support</c> reports Full by itself.
         /// </summary>
         public static BiddingSupport SupportForConvention(string canonicalConventionId) =>
             SupportFromReportedGaps(UnsupportedContinuationsForConvention(canonicalConventionId));
@@ -332,9 +404,10 @@ namespace BridgeBidding
     public sealed class ConventionSet
     {
         /// <summary>No optional conventions: every call keeps its natural meaning.</summary>
-        public static readonly ConventionSet None = new ConventionSet(cappelletti: false, modifiedCappelletti: false);
+        public static readonly ConventionSet None =
+            new ConventionSet(cappelletti: false, modifiedCappelletti: false, cappellettiAfterPass: false);
 
-        public ConventionSet(bool cappelletti, bool modifiedCappelletti)
+        public ConventionSet(bool cappelletti, bool modifiedCappelletti, bool cappellettiAfterPass = false)
         {
             if (cappelletti && modifiedCappelletti)
             {
@@ -343,8 +416,18 @@ namespace BridgeBidding
                     $"{BiddingIdentifiers.Cappelletti} and {BiddingIdentifiers.ModifiedCappelletti} " +
                     "assign different meanings to the same calls and cannot both be active.");
             }
+            if (cappellettiAfterPass && !cappelletti && !modifiedCappelletti)
+            {
+                // Same defensive rule as Parse(): the toggle extends a variant's scope, and there
+                // is nothing to extend when no variant is agreed.
+                throw new ArgumentException(
+                    $"{BiddingIdentifiers.CappellettiAfterPass} modifies one of " +
+                    $"{BiddingIdentifiers.Cappelletti} / {BiddingIdentifiers.ModifiedCappelletti} " +
+                    "and cannot be configured on its own.");
+            }
             Cappelletti = cappelletti;
             ModifiedCappelletti = modifiedCappelletti;
+            CappellettiAfterPass = cappellettiAfterPass;
         }
 
         /// <summary>Standard Cappelletti / Hamilton over an opponent's 1NT opening.</summary>
@@ -352,6 +435,14 @@ namespace BridgeBidding
 
         /// <summary>The distinct Modified Cappelletti treatment over an opponent's 1NT opening.</summary>
         public bool ModifiedCappelletti { get; }
+
+        /// <summary>
+        /// Whether the artificial rungs also apply to a seat that opened with Pass.  Default
+        /// FALSE, so a request that never mentions the token - which is every request a bid-only
+        /// client has ever sent - gets the byte-identical answer it got before.
+        /// </summary>
+        public bool CappellettiAfterPass { get; }
+
 
         /// <summary>
         /// True when either Cappelletti treatment is active.  The two variants share the
@@ -366,13 +457,15 @@ namespace BridgeBidding
         /// every existing caller's behaviour unchanged.
         /// </summary>
         /// <exception cref="ArgumentException">
-        /// A token is not a known convention, or two tokens are mutually incompatible.
+        /// A token is not a known convention, two tokens are mutually incompatible, or a
+        /// modifier token was sent without exactly one of the agreements it modifies.
         /// </exception>
         public static ConventionSet Parse(string specification)
         {
             if (string.IsNullOrWhiteSpace(specification)) return None;
 
             var canonical = new List<string>();
+            var modifiers = new List<string>();
             foreach (var raw in specification.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 var name = BiddingIdentifiers.CanonicalConvention(raw);
@@ -380,11 +473,15 @@ namespace BridgeBidding
                 {
                     throw new ArgumentException(
                         $"Unknown convention '{raw}'. Supported conventions: " +
-                        $"{string.Join(", ", BiddingIdentifiers.Conventions)}.");
+                        $"{string.Join(", ", BiddingIdentifiers.Conventions)}" +
+                        (BiddingIdentifiers.ConventionModifiers.Length > 0
+                            ? $"; scope modifiers: {string.Join(", ", BiddingIdentifiers.ConventionModifiers)}"
+                            : string.Empty) + ".");
                 }
-                if (!canonical.Contains(name, StringComparer.OrdinalIgnoreCase))
+                var target = BiddingIdentifiers.IsConventionModifier(name) ? modifiers : canonical;
+                if (!target.Contains(name, StringComparer.OrdinalIgnoreCase))
                 {
-                    canonical.Add(name);
+                    target.Add(name);
                 }
             }
 
@@ -399,9 +496,24 @@ namespace BridgeBidding
                 }
             }
 
+            foreach (var dependency in BiddingIdentifiers.ModifierDependencies)
+            {
+                if (!modifiers.Contains(dependency.Modifier, StringComparer.OrdinalIgnoreCase)) continue;
+                var companions = dependency.RequiresExactlyOneOf
+                    .Count(id => canonical.Contains(id, StringComparer.OrdinalIgnoreCase));
+                if (companions != 1)
+                {
+                    throw new ArgumentException(
+                        $"Convention '{dependency.Modifier}' is not an agreement of its own: it extends " +
+                        $"the scope of exactly one of {string.Join(" or ", dependency.RequiresExactlyOneOf)}, " +
+                        $"and {companions} of them were configured.");
+                }
+            }
+
             return new ConventionSet(
                 cappelletti: canonical.Contains(BiddingIdentifiers.Cappelletti, StringComparer.OrdinalIgnoreCase),
-                modifiedCappelletti: canonical.Contains(BiddingIdentifiers.ModifiedCappelletti, StringComparer.OrdinalIgnoreCase));
+                modifiedCappelletti: canonical.Contains(BiddingIdentifiers.ModifiedCappelletti, StringComparer.OrdinalIgnoreCase),
+                cappellettiAfterPass: modifiers.Contains(BiddingIdentifiers.CappellettiAfterPass, StringComparer.OrdinalIgnoreCase));
         }
 
         /// <summary>Round-trips through <see cref="Parse"/>.</summary>
@@ -412,6 +524,10 @@ namespace BridgeBidding
         {
             if (Cappelletti) yield return BiddingIdentifiers.Cappelletti;
             if (ModifiedCappelletti) yield return BiddingIdentifiers.ModifiedCappelletti;
+            // Only when set: a false toggle is the absence of an agreement, not an agreement to
+            // send, so a pair that never opted in produces the same specification string as before
+            // the token existed.
+            if (CappellettiAfterPass) yield return BiddingIdentifiers.CappellettiAfterPass;
         }
 
         public override string ToString() =>

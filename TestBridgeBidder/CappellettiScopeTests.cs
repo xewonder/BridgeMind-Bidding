@@ -34,6 +34,8 @@ namespace TestBridgeBidder
         private const string Balanced16 = "KQJ9.AQT.KJ9.T87";          // 16 HCP, 4-3-3-3
         private const string Advancer = "KJ98.987.5432.76";            // 4 HCP, 4 spades 3 hearts
         private const string AdvancerBust = "8762.5432.54.432";        // 0 HCP
+        private const string Bust = "8762.5432.54.432";                // 0 HCP
+        private const string BothMinors = "62.5.AQJ98.KQJ98";          // 13 HCP, 5-5 minors
 
         private static string Deal(string dealer, int pos, string hand)
         {
@@ -86,7 +88,9 @@ namespace TestBridgeBidder
                 "the first published condition is not the convention check the gate performs first");
             Assert.IsTrue(Cappelletti.TriggerConditions.All(c => !string.IsNullOrWhiteSpace(c)));
 
-            Assert.AreEqual(2, Cappelletti.TriggersOn.Length);
+            Assert.AreEqual(4, Cappelletti.TriggersOn.Length,
+                "the two passed-hand seats are published as triggers when the toggle is agreed; the " +
+                "list must stay a projection of the gate");
             Assert.IsTrue(Cappelletti.DoesNotTriggerOn.Length >= 6,
                 "the negative side of the scope is what stops a consumer over-reading the convention");
         }
@@ -180,9 +184,9 @@ namespace TestBridgeBidder
                     id + ": the published gap list is not Cappelletti.ReportedGaps, in order");
             }
 
-            Assert.AreEqual(5, Cappelletti.ReportedGaps.Length,
+            Assert.AreEqual(2, Cappelletti.ReportedGaps.Length,
                 "the gap count changed; every entry must still be a real position or a real scope statement");
-            Assert.AreEqual(5, Cappelletti.ReportedGaps.Distinct(StringComparer.Ordinal).Count(),
+            Assert.AreEqual(2, Cappelletti.ReportedGaps.Distinct(StringComparer.Ordinal).Count(),
                 "two published gaps are the same string");
         }
 
@@ -203,9 +207,12 @@ namespace TestBridgeBidder
             Assert.AreEqual(classified.Count, classified.Distinct(StringComparer.Ordinal).Count(),
                 "a gap is classified in more than one bucket");
 
-            CollectionAssert.Contains(Cappelletti.StampedGaps.ToList(), Cappelletti.GapPassedHand);
-            CollectionAssert.Contains(Cappelletti.StampedGaps.ToList(), Cappelletti.GapInterference);
-            CollectionAssert.Contains(Cappelletti.StampedGaps.ToList(), Cappelletti.GapDoubledOrRedoubledOneNotrump);
+            // Since the fundamentals were implemented the engine stamps NOTHING: every position it
+            // can reach is modelled, so GapNameOf has no gap left to read back.  A gap reappearing
+            // here means a position was moved out of ModelledPositions without this arm being told.
+            Assert.AreEqual(0, Cappelletti.StampedGaps.Length,
+                "a gap is stamped on a call again; the position belongs in ModelledPositions or this " +
+                "arm must say why it cannot be");
             CollectionAssert.Contains(Cappelletti.ScopeGaps.ToList(), Cappelletti.GapNonOneNotrumpOpening);
             CollectionAssert.Contains(Cappelletti.ContinuationGaps.ToList(), Cappelletti.GapAdvancedContinuations);
         }
@@ -283,296 +290,429 @@ namespace TestBridgeBidder
         }
 
         // ══════════════════════════════════════════════════════════════════════
-        // C. Fundamental 1 - a PASSED HAND
+        // C. FUNDAMENTAL 1 - the PASSED HAND is modelled, both ways
+        //
+        // These were the PassedHand_* GAP probes.  The positions are no longer holes: with the
+        // CappellettiAfterPass agreement on they take the artificial rungs (with a takeout double
+        // and no penalty rung), and with it off - the default - the natural ladder governs and the
+        // call says so.  Both are modelled answers, so both assert a POSITION NAME and no gap.
+        // Every expected value below is measured from the engine.
         // ══════════════════════════════════════════════════════════════════════
 
-        [TestMethod]
-        public void PassedHand_IsOutsideTheAgreementAndTheCallSaysSo()
-        {
-            // Dealer West passes, North opens 1NT, East passes, South passes: West is a passed
-            // hand in the balancing seat over an opponent's 1NT.  This is the ONLY reachable
-            // passed-hand shape, because RoleRound is 1 exactly when the seat has not called.
-            const string auction = "Pass 1NT Pass Pass";
-            var ps = NextToAct("W", 1, OneSuitedSpades, auction, Std);
+        private const string On = Std + "," + AfterPass;
+        private const string OnMod = Mod + "," + AfterPass;
+        private const string AfterPass = "CappellettiAfterPass";
+        private const string PassedBalancing = "Pass 1NT Pass Pass";
 
-            Assert.AreEqual(PositionRole.Overcaller, ps.Role);
+        [TestMethod]
+        [DataRow(Std, "AQJ987.62.54.432", "2C", DisplayName = "standard: six spades -> the one-suited 2C")]
+        [DataRow(Mod, "AQJ987.62.54.432", "2D", DisplayName = "modified: six spades -> the one-suited 2D")]
+        [DataRow(Std, "KQJ98.AQ987.5.43", "2D", DisplayName = "standard: 5-5 majors -> 2D")]
+        [DataRow(Mod, "KQJ98.AQ987.5.43", "2C", DisplayName = "modified: 5-5 majors -> 2C")]
+        [DataRow(Std, "6.AQJ98.73.KQJ98", "2H", DisplayName = "standard: hearts and a minor -> 2H")]
+        [DataRow(Mod, "6.AQJ98.73.KQJ98", "2H", DisplayName = "modified: hearts and a minor -> 2H")]
+        [DataRow(Std, "AQJ98.62.KQJ98.4", "2S", DisplayName = "standard: spades and a minor -> 2S")]
+        [DataRow(Std, "62.5.AQJ98.KQJ98", "2NT", DisplayName = "standard: 5-5 minors -> 2NT")]
+        [DataRow(Mod, "62.5.AQJ98.KQJ98", "2NT", DisplayName = "modified: 5-5 minors -> 2NT")]
+        public void PassedHand_AgreementOnAppliesTheRungsOfItsOwnVariant(string conventions, string hand, string expected)
+        {
+            // The rungs apply "split by variant exactly as for an unpassed hand": the same hand
+            // that bids 2C in the direct seat bids 2C here, and the modified swap still moves only
+            // the two ambiguous denominations.
+            var withToggle = conventions + "," + AfterPass;
+            Assert.IsTrue(Cappelletti.AppliesAt(NextToAct("W", 1, hand, PassedBalancing, withToggle)),
+                $"the trigger did not fire for a passed hand with {AfterPass} agreed ({conventions})");
+            Assert.AreEqual(Cappelletti.PositionPassedHand,
+                Cappelletti.PositionOf(NextToAct("W", 1, hand, PassedBalancing, withToggle)));
+            Assert.IsNull(Cappelletti.GapNameOf(Chosen("W", 1, hand, PassedBalancing, withToggle)),
+                "a passed hand inside the agreement was stamped as a gap");
+            Assert.AreEqual(expected, BidOf("W", 1, hand, PassedBalancing, withToggle),
+                $"the passed hand did not show {hand} with {expected}");
+        }
+
+        [TestMethod]
+        [DataRow(On, "AQJ987.62.54.432", "2C", DisplayName = "standard: six spades -> 2C, not a double")]
+        [DataRow(OnMod, "AQJ987.62.54.432", "2D", DisplayName = "modified: six spades -> 2D, not a double")]
+        [DataRow(On, "KQJ98.AQ987.5.43", "2D", DisplayName = "standard: 5-5 majors -> 2D, not a double")]
+        [DataRow(OnMod, "KQJ98.AQ987.5.43", "2C", DisplayName = "modified: 5-5 majors -> 2C, not a double")]
+        [DataRow(On, "6.AQJ98.73.KQJ98", "2H", DisplayName = "standard: hearts and a minor -> 2H")]
+        [DataRow(On, "62.5.AQJ98.KQJ98", "2NT", DisplayName = "standard: 5-5 minors -> 2NT")]
+        public void PassedHand_AgreementOnStillDescribesTheHandBeforeDoubling(string conventions, string hand, string expected)
+        {
+            // A shaped hand describes itself with its rung; the takeout double is what is left for
+            // the hands that have no rung, which is the whole point of keeping the rungs on.
+            Assert.AreEqual(expected, BidOf("W", 1, hand, PassedBalancing, conventions));
+        }
+
+        [TestMethod]
+        [DataRow(On, DisplayName = "standard Cappelletti")]
+        [DataRow(OnMod, DisplayName = "modified Cappelletti")]
+        public void PassedHand_AgreementOnDoubleIsTakeoutAndNeverAValuesDouble(string conventions)
+        {
+            // The principled difference: the pass already denied opening values, so the penalty
+            // rung is not offered and the double is takeout-oriented.  Asserted on the text the
+            // engine publishes AND on the shape it promises, because an annotation alone could
+            // claim takeout while the rule still demanded a balanced 15+.
+            var details = Chosen("W", 1, Balanced16, PassedBalancing, conventions);
+            Assert.AreEqual("X", details.Call.ToString(), "the passed hand's takeout double was not bid");
+            var text = string.Join(" | ", details.Annotations.Select(a => a.Text));
+            StringAssert.Contains(text, UserText.CappellettiAfterPassTakenout,
+                "the passed hand's double does not say it is takeout: " + text);
+            Assert.IsFalse(text.Contains(UserText.CappellettiPenalty),
+                "a passed hand was offered the penalty rung: " + text);
+            Assert.IsNull(Cappelletti.GapNameOf(details));
+
+            // The same hand, the same seat, the two agreements: unpassed it doubles for PENALTY,
+            // passed it doubles for TAKEOUT.  That contrast is the whole principled difference, and
+            // it is measured on the text the engine publishes for the call it actually chose.
+            var unpassed = Chosen("N", 2, Balanced16, "1NT", conventions.Replace("," + AfterPass, ""));
+            Assert.AreEqual("X", unpassed.Call.ToString(), "the unpassed penalty double moved");
+            var unpassedText = string.Join(" | ", unpassed.Annotations.Select(a => a.Text));
+            StringAssert.Contains(unpassedText, UserText.CappellettiPenalty,
+                "the unpassed hand's double no longer claims penalty, so this arm compares nothing: " + unpassedText);
+
+            // And a hand the penalty rung would refuse - a singleton, so not balanced - still has the
+            // takeout double available, which is what "never a values double" buys the pair.
+            var menu = NextToAct("W", 1, HeartsAndClubs, PassedBalancing, conventions)
+                .GetPositionCalls().Keys.Select(c => c.ToString()).ToList();
+            CollectionAssert.Contains(menu, "X",
+                "the passed hand's double is gated on a balanced hand, so it is still a values double");
+
+            // No call in this position may claim the penalty meaning.
+            foreach (var hand in new[] { Balanced16, HeartsAndClubs, OneSuitedSpades, Advancer, Bust })
+            {
+                var d = Chosen("W", 1, hand, PassedBalancing, conventions);
+                var t = string.Join(" | ", d.Annotations.Select(a => a.Text));
+                Assert.IsFalse(t.Contains(UserText.CappellettiPenalty),
+                    "a passed hand was offered the penalty rung: " + t);
+            }
+        }
+
+        [TestMethod]
+        public void PassedHand_AgreementOffIsModelledAndAnnotatedAsASeparateAgreement()
+        {
+            // The default.  The natural/competitive ladder governs, the call says the agreement is
+            // off for a passed hand, and - because that IS an agreement - it is NOT a gap: the
+            // position moved out of ReportedGaps and into ModelledPositions.
+            var ps = NextToAct("W", 1, OneSuitedSpades, PassedBalancing, Std);
             Assert.AreEqual(2, ps.RoleRound, "the enforcing condition moved; this arm is now untested");
             Assert.IsTrue(ps.IsPassedHand);
-            Assert.AreEqual(Bid._1NT, ps.BiddingState.Contract.Bid);
-            Assert.AreEqual(Risk.Undoubled, ps.BiddingState.Contract.Risk);
+            Assert.IsFalse(Cappelletti.AppliesAt(ps),
+                "the artificial rungs fired for a passed hand that never agreed them");
+            Assert.AreEqual(Cappelletti.PositionPassedHandAgreementOff, Cappelletti.PositionOf(ps),
+                "the agreement-off passed hand is not reported as a modelled position");
+            Assert.IsNull(Cappelletti.EvaluateTrigger(ps).Gap,
+                "the agreement-off passed hand is still reported as a gap");
 
-            var evaluation = Cappelletti.EvaluateTrigger(ps);
-            Assert.IsFalse(evaluation.Applies, "Cappelletti fired for a passed hand");
-            Assert.AreEqual(Cappelletti.GapPassedHand, evaluation.Gap,
-                "a passed hand over a live 1NT is a near miss and must be named");
+            var details = Chosen("W", 1, OneSuitedSpades, PassedBalancing, Std);
+            Assert.IsNotNull(details.Call, "the engine refused to bid a passed hand");
+            Assert.AreEqual(Cappelletti.PositionPassedHandAgreementOff, Cappelletti.PositionOf(ps));
+            Assert.IsNull(Cappelletti.GapNameOf(details),
+                "a modelled answer was stamped with the unsupported-gap prefix");
 
-            // The engine still returns a legal call, and that call now carries the gap.
-            var details = Chosen("W", 1, OneSuitedSpades, auction, Std);
-            Assert.IsNotNull(details.Call);
-            Assert.AreEqual("Pass", details.Call.ToString(), "the measured answer changed");
-            Assert.AreEqual(Cappelletti.GapPassedHand, Cappelletti.GapNameOf(details),
-                "a passed hand got a natural-looking call with no caveat");
+            var note = details.Annotations.Single(a =>
+                a.Text.StartsWith(UserText.CappellettiAfterPassOff, StringComparison.Ordinal));
+            Assert.AreEqual(CallAnnotation.AnnotationType.Convention, note.Type);
+            StringAssert.Contains(note.Text, AfterPass,
+                "the note does not name the agreement that is off");
         }
 
         [TestMethod]
-        public void PassedHand_TheCaveatIsAConventionAnnotationNotAnAlert()
+        [DataRow("AQJ987.62.54.432")]
+        [DataRow("KQJ98.AQ987.5.43")]
+        [DataRow("KQJ9.AQT.KJ9.T87")]
+        [DataRow("62.5.AQJ98.KQJ98")]
+        [DataRow("8762.5432.54.432")]
+        [DataRow("632.AQJ987.54.43")]
+        public void PassedHand_AgreementOffAnswersExactlyAsIfNoConventionWereConfigured(string hand)
         {
-            // It describes a hole in OUR system, not a meaning the opponents are entitled to be
-            // told about - the same reasoning StrongClub.UnsupportedContinuation documents.
-            var details = Chosen("W", 1, OneSuitedSpades, "Pass 1NT Pass Pass", Std);
-            var stamp = details.Annotations.Single(a =>
-                a.Text.StartsWith(UserText.CappellettiUnsupported, StringComparison.Ordinal));
-            Assert.AreEqual(CallAnnotation.AnnotationType.Convention, stamp.Type);
-            StringAssert.Contains(stamp.Text, Cappelletti.GapPassedHand);
+            // THE negative arm.  The default must change nothing: a pair that selected Cappelletti
+            // but never agreed the passed-hand toggle gets the identical call to a pair with no
+            // convention at all, so every request that does not send the token stays byte-identical.
+            Assert.AreEqual(BidOf("W", 1, hand, PassedBalancing, null),
+                            BidOf("W", 1, hand, PassedBalancing, Std),
+                "the agreement-off passed hand changed the call for " + hand);
         }
 
         [TestMethod]
-        public void PassedHand_NoCaveatWhenTheConventionIsNotSelected()
+        public void PassedHand_AgreementOffDoesNotLeakIntoTheUnpassedSeats()
         {
-            // A pair that never agreed Cappelletti must not be told it is missing out: the
-            // annotation is a capability statement about a SELECTED convention only.
-            var details = Chosen("W", 1, OneSuitedSpades, "Pass 1NT Pass Pass", null);
-            Assert.IsNull(Cappelletti.GapNameOf(details));
-            Assert.IsFalse(details.Annotations.Any(a =>
-                a.Text.StartsWith(UserText.CappellettiUnsupported, StringComparison.Ordinal)));
-            Assert.IsFalse(Cappelletti.EvaluateTrigger(
-                NextToAct("W", 1, OneSuitedSpades, "Pass 1NT Pass Pass", null)).IsNearMiss);
-            Assert.AreEqual("Pass", details.Call.ToString(), "the call itself must not depend on the caveat");
+            // Switching the toggle on must not disturb a seat that never passed, and switching it
+            // off must not disturb the trigger.  The unpassed answers are identical with and
+            // without the token.
+            foreach (var conventions in new[] { Std, Mod })
+            {
+                foreach (var hand in new[] { OneSuitedSpades, BothMajors, Balanced16, HeartsAndClubs, BothMinors, Bust })
+                {
+                    Assert.AreEqual(BidOf("N", 2, hand, "1NT", conventions),
+                                    BidOf("N", 2, hand, "1NT", conventions + "," + AfterPass),
+                        $"the toggle changed the direct-seat answer for {conventions} / {hand}");
+                    Assert.AreEqual(BidOf("N", 4, hand, "1NT Pass Pass", conventions),
+                                    BidOf("N", 4, hand, "1NT Pass Pass", conventions + "," + AfterPass),
+                        $"the toggle changed the balancing-seat answer for {conventions} / {hand}");
+                }
+            }
         }
 
         [TestMethod]
-        [DataRow(Std, DisplayName = "standard Cappelletti")]
-        [DataRow(Mod, DisplayName = "modified Cappelletti")]
-        public void PassedHand_BothVariantsReportTheSameGap(string conventions)
+        [DataRow(On, DisplayName = "standard Cappelletti")]
+        [DataRow(OnMod, DisplayName = "modified Cappelletti")]
+        public void PassedHand_AgreementOnStillAnswersEveryHandLegally(string conventions)
         {
-            // The two variants share the trigger scope; only the denominations differ.
-            Assert.AreEqual(Cappelletti.GapPassedHand,
-                GapOf("W", 1, OneSuitedSpades, "Pass 1NT Pass Pass", conventions));
-            Assert.AreEqual(Cappelletti.GapPassedHand,
-                Cappelletti.OutsideTriggerGap(NextToAct("W", 1, OneSuitedSpades, "Pass 1NT Pass Pass", conventions)));
-        }
-
-        [TestMethod]
-        public void PassedHand_PrecisionAlsoStampsTheCappellettiGap()
-        {
-            // A Precision pair that has also agreed Cappelletti is told about BOTH holes.  Naming
-            // only the Precision one would leave the pair believing its convention was in force.
-            var details = Chosen("W", 1, OneSuitedSpades, "Pass 1NT Pass Pass", Std, Precision);
-            Assert.AreEqual(Cappelletti.GapPassedHand, Cappelletti.GapNameOf(details));
-            Assert.AreEqual(PrecisionClub.GapUndefined, PrecisionClub.GapNameOf(details));
+            // The engine must never refuse to bid.  A passed hand has fewer values to work with, so
+            // the sweep is deliberately weighted with busts and shapeless hands.
+            foreach (var hand in new[] { Bust, Advancer, Balanced16, OneSuitedSpades, HeartsAndClubs, "8762.5432.54.432" })
+            {
+                var details = Chosen("W", 1, hand, PassedBalancing, conventions);
+                Assert.IsNotNull(details, "no call produced for " + hand);
+                Assert.IsNotNull(details.Call, "no call produced for " + hand);
+                Assert.IsNull(Cappelletti.GapNameOf(details),
+                    "a passed hand inside the agreement was stamped as a gap for " + hand);
+            }
         }
 
         [TestMethod]
         public void PassedHand_AsAdvancerItIsStillInsideTheAgreement()
         {
-            // The passed-hand gap is about the OVERCALLER's trigger, not about the partnership.
-            // North passed, East opened 1NT, South overcalled 2C: North is a passed hand AND the
+            // The passed-hand position is about the OVERCALLER's trigger, not about the partnership.
+            // North passed, East overcalled 2C, South passed: North is a passed hand AND the
             // advancer, and the advance structure is exactly what applies.
             const string auction = "Pass 1NT 2C Pass";
-            var ps = NextToAct("N", 1, OneSuitedSpades, auction, Std);
+            var ps = NextToAct("W", 1, OneSuitedSpades, auction, Std);
 
             Assert.AreEqual(PositionRole.Advancer, ps.Role);
             Assert.IsTrue(ps.IsPassedHand);
             Assert.IsFalse(Cappelletti.AppliesAt(ps), "the trigger is an overcaller's gate, not an advancer's");
             Assert.IsNull(Cappelletti.EvaluateTrigger(ps).Gap,
-                "an advancer position must not be reported as a passed-hand near miss");
+                "an advancer position must not be reported as a passed-hand gap");
+            Assert.AreEqual(Cappelletti.PositionAdvanceOneSuited, Cappelletti.PositionOf(ps),
+                "the advancer's position is not named");
 
-            var details = Chosen("N", 1, OneSuitedSpades, auction, Std);
+            var details = Chosen("W", 1, OneSuitedSpades, auction, Std);
             Assert.IsNull(Cappelletti.GapNameOf(details),
                 "the advancer's call was stamped as outside the agreement");
             Assert.AreEqual("2S", details.Call.ToString(),
                 "six spades and 7 HCP must still show the five-card major at 0-10");
         }
 
-        // ══════════════════════════════════════════════════════════════════════
-        // D. Fundamental 5 - a DOUBLED or REDOUBLED 1NT
-        // ══════════════════════════════════════════════════════════════════════
-
         [TestMethod]
-        public void DoubledOneNotrump_TheGateReadsTheContractRiskNotANeighboursLastCall()
+        public void PassedHand_PrecisionPairGetsTheSameToggleAndNoGap()
         {
-            // This is the arm that proves the old guard was inert.  In "1NT X Pass Pass XX" the
-            // overcaller's right-hand opponent PASSED, so a gate keyed on RightHandOpponent.Doubled
-            // saw nothing; only Contract.Risk records the redouble.  Removing the Risk condition
-            // from EvaluateTrigger reddens here.
-            const string auction = "1NT X Pass Pass XX";
-            var ps = NextToAct("N", 2, Balanced16, auction, Std);
-
-            Assert.AreEqual(Risk.Redoubled, ps.BiddingState.Contract.Risk, "the contract is not redoubled");
-            Assert.IsFalse(ps.RightHandOpponent.Doubled,
-                "RHO's last call is a pass, so the old RHO-based guard could never fire here");
-            Assert.AreEqual(Bid._1NT, ps.BiddingState.Contract.Bid);
-            Assert.IsTrue(ps.IsOpponentsContract);
-
-            var evaluation = Cappelletti.EvaluateTrigger(ps);
-            Assert.IsFalse(evaluation.Applies, "Cappelletti fired over a redoubled 1NT");
-            Assert.AreEqual(Cappelletti.GapDoubledOrRedoubledOneNotrump, evaluation.Gap);
-        }
-
-        [TestMethod]
-        public void DoubledOneNotrump_OvercallersSecondTurnIsNamedAndStillLegal()
-        {
-            const string auction = "1NT X Pass Pass XX";
-            var details = Chosen("N", 2, Balanced16, auction, Std);
-            Assert.IsNotNull(details.Call);
-            Assert.AreEqual("Pass", details.Call.ToString(), "the measured answer changed");
-            Assert.AreEqual(Cappelletti.GapDoubledOrRedoubledOneNotrump, Cappelletti.GapNameOf(details),
-                "the overcaller's turn over a redoubled 1NT got no caveat");
-        }
-
-        [TestMethod]
-        public void DoubledOneNotrump_AdvancerOverTheRedoubleIsNamedAsADoubledGapNotPlainInterference()
-        {
-            // 1NT - X - XX: the advancer's call is contested, but the distinguishing fact is that
-            // the 1NT ITSELF has been redoubled, so the penalty meaning is already in play.  The
-            // two gaps must not be conflated or a consumer cannot tell the positions apart.
-            const string auction = "1NT X XX";
-            var ps = NextToAct("N", 4, Advancer, auction, Std);
-            Assert.AreEqual(PositionRole.Advancer, ps.Role);
-            Assert.AreEqual(Risk.Redoubled, ps.BiddingState.Contract.Risk);
-            Assert.IsFalse(ps.RightHandOpponent.LastCall.Equals(Call.Pass), "this position is contested");
-
-            var details = Chosen("N", 4, Advancer, auction, Std);
-            Assert.AreEqual(Cappelletti.GapDoubledOrRedoubledOneNotrump, Cappelletti.GapNameOf(details));
-            Assert.AreNotEqual(Cappelletti.GapInterference, Cappelletti.GapNameOf(details),
-                "a redoubled 1NT was reported as ordinary interference");
-        }
-
-        [TestMethod]
-        public void DoubledOneNotrump_AnOpponentsDoubleOfOurBidIsInterferenceNotADoubledOneNotrump()
-        {
-            // 1NT - 2C - X: the contract has moved to OUR 2C, so what is doubled is our
-            // artificial overcall.  That is interference, and the doubled-1NT gap must not claim it.
-            const string auction = "1NT 2C X";
-            var ps = NextToAct("N", 4, Advancer, auction, Std);
-            Assert.AreEqual(Bid._2C, ps.BiddingState.Contract.Bid);
-            Assert.AreEqual(Risk.Doubled, ps.BiddingState.Contract.Risk);
-
-            var details = Chosen("N", 4, Advancer, auction, Std);
-            Assert.AreEqual(Cappelletti.GapInterference, Cappelletti.GapNameOf(details));
-        }
-
-        [TestMethod]
-        public void DoubledOneNotrump_TheUndoubledPenaltyAdvanceIsStillInsideTheAgreement()
-        {
-            // 1NT - X - Pass: our own penalty double, uncontested.  The advance structure applies
-            // and must carry no caveat - otherwise the gap would be reported where it is not.
-            const string auction = "1NT X Pass";
-            var ps = NextToAct("N", 4, Advancer, auction, Std);
-            Assert.AreEqual(Risk.Doubled, ps.BiddingState.Contract.Risk,
-                "the fixture no longer describes a doubled 1NT");
-
-            var details = Chosen("N", 4, Advancer, auction, Std);
+            // A Precision pair that has also agreed Cappelletti gets the same fundamentals.  It used
+            // to be told about two holes in this position; now the only statement left is the
+            // agreement-off note, plus whatever Precision itself reports.
+            var details = Chosen("W", 1, OneSuitedSpades, PassedBalancing, On, Precision);
+            Assert.AreEqual(Cappelletti.PositionPassedHand,
+                Cappelletti.PositionOf(NextToAct("W", 1, OneSuitedSpades, PassedBalancing, On, Precision)));
             Assert.IsNull(Cappelletti.GapNameOf(details),
-                "an uncontested advance after our penalty double was stamped as a gap");
-            Assert.AreEqual("Pass", details.Call.ToString());
+                "a passed hand inside the after-pass agreement was stamped as a Cappelletti gap");
+
+            var off = Chosen("W", 1, OneSuitedSpades, PassedBalancing, Std, Precision);
+            Assert.IsNull(Cappelletti.GapNameOf(off),
+                "the agreement-off passed hand is still reported as a Cappelletti gap under Precision");
+            Assert.IsTrue(off.Annotations.Any(a =>
+                a.Text.StartsWith(UserText.CappellettiAfterPassOff, StringComparison.Ordinal)),
+                "a Precision pair was not told the after-pass agreement is off");
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // D. FUNDAMENTAL 2 - ordinary INTERFERENCE over our convention calls
+        //
+        // These were the Interference_* GAP probes.  Interference defence is part of the fundamental
+        // agreement, so every reachable contested position now resolves to a rung and no gap is
+        // stamped.  GapInterference is gone from the stampable set with it.
+        // ══════════════════════════════════════════════════════════════════════
+
+        [TestMethod]
+        [DataRow("1NT 2C 2D", "AQJ987.62.54.432", "2S", DisplayName = "six spades over their clubs")]
+        [DataRow("1NT 2D 2H", "AQJ987.62.54.432", "2S", DisplayName = "six spades over their hearts")]
+        [DataRow("1NT 2C 2D", "AQJ98.62.KQJ98.4", "2S", DisplayName = "five spades with a second minor, 13 points")]
+        public void Interference_NewSuitIsNaturalFiveCardAndNonForcing(string auction, string hand, string expected)
+        {
+            var details = Chosen("N", 4, hand, auction, Std);
+            Assert.AreEqual(expected, details.Call.ToString(),
+                "the natural suit answer over interference changed for " + auction);
+            Assert.IsNull(Cappelletti.GapNameOf(details), "interference was still reported as a gap");
+            Assert.AreEqual(Cappelletti.PositionAdvancerOverInterference, Cappelletti.PositionOf(
+                NextToAct("N", 4, hand, auction, Std)));
+
+            // Natural: the call publishes length in the denomination it names, which an artificial
+            // rung of this family deliberately does not.
+            var suit = ((Bid)details.Call).Suit.Value;
+            Assert.IsTrue(details.ShowHand().Suits[suit].Shape?.Min >= 5,
+                expected + " over interference promised no length in the suit bid, so it is not natural");
+
+            // Non-forcing: the engine registers no force on it, so partner may pass.
+            Assert.IsFalse(details.Properties?.Forcing1Round == true ||
+                           details.Properties?.ForcingToGame == true,
+                "a natural suit over interference was declared forcing");
         }
 
         [TestMethod]
-        public void DoubledOneNotrump_NoLegalAuctionLetsTheConventionFireOnADoubledContract()
+        [DataRow("1NT 2D 2H", "KJ9.43.AQ98.KJ93", DisplayName = "short hearts, length elsewhere")]
+        [DataRow("1NT 2C 2D", "AQ98.KJ98.4.9876", DisplayName = "short diamonds, no five-card suit")]
+        public void Interference_DoubleIsTakeoutOfTheUnbidSuits(string auction, string hand)
         {
-            // Only our own side may double the opponents' contract (Contract.CallError refuses the
-            // alternative), so every doubled 1NT is doubled BY us - and the convention must be off
-            // in all of them, whichever seat is next to act.
-            var auctions = new[]
+            var details = Chosen("N", 4, hand, auction, Std);
+            Assert.AreEqual("X", details.Call.ToString(),
+                "the takeout double was not offered in " + auction + " with " + hand);
+            var text = string.Join(" | ", details.Annotations.Select(a => a.Text));
+            StringAssert.Contains(text, UserText.CappellettiInterferenceTakeout,
+                "the double does not say it is takeout: " + text);
+            Assert.IsNull(Cappelletti.GapNameOf(details));
+
+            // Short in THEIR suit - the shape that makes it a takeout rather than a values double.
+            var contract = (Bid)NextToAct("N", 4, hand, auction, Std).BiddingState.Contract.Bid;
+            var theirs = contract.Suit.Value;
+            Assert.IsTrue(details.ShowHand().Suits[theirs].Shape?.Max <= 2,
+                "the interference double published length in " + theirs + ", so it is not takeout");
+        }
+
+        [TestMethod]
+        [DataRow("1NT 2C 2D", "KJ98.KQ98.532.AJ", "3D", DisplayName = "the relay, made in their suit")]
+        [DataRow("1NT 2D 2H", "KJ98.AQ8.532.AK3", "3H", DisplayName = "the ask after both majors, in their suit")]
+        public void Interference_CueBidOfTheirSuitIsTheAskTheyAgreedUncontested(string auction, string hand, string expected)
+        {
+            // "Cue-bid of their suit = the relay/ask the uncontested rung already defines, now made
+            // in their suit."  The cue-bid is the CHEAPEST bid in their denomination above the
+            // contract, which is exactly what the rungs below resolve.
+            var details = Chosen("N", 4, hand, auction, Std);
+            Assert.AreEqual(expected, details.Call.ToString(),
+                "the cue-bid ask over " + auction + " changed");
+            var text = string.Join(" | ", details.Annotations.Select(a => a.Text));
+            StringAssert.Contains(text, UserText.CappellettiInterferenceCueAsk,
+                "the cue-bid does not say it is the ask: " + text);
+            Assert.IsTrue(details.Properties?.Forcing1Round == true,
+                "the cue-bid ask is not forcing one round, so partner could pass it");
+            Assert.IsNull(Cappelletti.GapNameOf(details));
+        }
+
+        [TestMethod]
+        public void Interference_CueBidAboveTheThreeLevelIsNotOfferedAsAnAsk()
+        {
+            // A cue-bid at the four level is a slam move, and slam exploration stays an exclusion.
+            // The position is still answered - naturally or with a pass - and still not a gap.
+            var details = Chosen("N", 4, BothMajors, "1NT 2NT 3C", Std);
+            Assert.IsNotNull(details.Call);
+            Assert.AreNotEqual("4C", details.Call.ToString(),
+                "a four-level cue-bid was offered as the relay");
+            Assert.IsNull(Cappelletti.GapNameOf(details),
+                "the both-minors advance over interference is still reported as a gap");
+            Assert.AreEqual(Cappelletti.PositionAdvancerOverInterference,
+                Cappelletti.PositionOf(NextToAct("N", 4, BothMajors, "1NT 2NT 3C", Std)));
+        }
+
+        [TestMethod]
+        [DataRow("1NT 2C 2D", 4, DisplayName = "their bid over our one-suited call")]
+        [DataRow("1NT 2D 2H", 4, DisplayName = "their bid over our both-majors call")]
+        [DataRow("1NT 2H 2S", 4, DisplayName = "their bid over our hearts-and-a-minor")]
+        [DataRow("1NT 2NT 3C", 4, DisplayName = "their bid over our both-minors 2NT")]
+        [DataRow("1NT 2C X", 4, DisplayName = "their double of our one-suited call")]
+        [DataRow("1NT 2C Pass 2D X", 2, DisplayName = "their double of our relay")]
+        [DataRow("1NT 2C Pass 2D 3C", 2, DisplayName = "their bid over our relay")]
+        public void Interference_PassMeansNothingToDescribeAndIsAlwaysAvailable(string auction, int seat)
+        {
+            var menu = NextToAct("N", seat, AdvancerBust, auction, Std).GetPositionCalls();
+            Assert.IsTrue(menu.ContainsKey(Call.Pass), auction + ": no pass on a contested menu");
+            Assert.IsNull(Cappelletti.GapNameOf(Chosen("N", seat, AdvancerBust, auction, Std)));
+        }
+
+        [TestMethod]
+        public void Interference_NotrumpOverTheirBidIsANaturalCompetitiveInvite()
+        {
+            // 2NT keeps its natural meaning over interference - the rungs' artificial both-minors
+            // and minor-ask meanings are not forced onto a contested auction.
+            var ps = NextToAct("N", 4, "AQ9.KJT.9876.KJ4", "1NT 2C 2D", Std);
+            var menu = ps.GetPositionCalls();
+            Assert.IsTrue(menu.ContainsKey(Bid._2NT), "2NT is not offered over 1NT-2C-2D");
+            var shown = menu[Bid._2NT].ShowHand();
+            Assert.IsTrue(shown.IsBalanced == true, "the competitive 2NT does not publish a balanced hand");
+            Assert.IsTrue((shown.Points?.Min ?? 0) >= 11,
+                "the competitive 2NT publishes fewer than 11 points, so it is not an invitation");
+        }
+
+        [TestMethod]
+        [DataRow("1NT 2C X", "KQJ98.AQ987.5.43", "XX", DisplayName = "advancer redoubles with values")]
+        [DataRow("1NT 2C X", "AQJ987.62.54.432", "2S", DisplayName = "advancer with a suit and no values bids it")]
+        [DataRow("1NT 2C Pass 2D X", "KQJ98.AQ987.5.43", "XX", DisplayName = "overcaller redoubles over the doubled relay")]
+        public void Interference_AfterTheirDoubleRedoubleIsTenPlusAndTheConventionStaysOn(
+            string auction, string hand, string expected)
+        {
+            // "A double does not delete an agreement": the redouble claims 10+, and the suits and the
+            // ask keep their meanings.  A bust hand therefore never has to redouble.
+            var details = Chosen("N", auction == "1NT 2C Pass 2D X" ? 2 : 4, hand, auction, Std);
+            Assert.AreEqual(expected, details.Call.ToString(),
+                auction + " with " + hand + " did not answer as the stays-on agreement");
+            Assert.IsNull(Cappelletti.GapNameOf(details),
+                "a doubled convention call was still reported as a gap");
+
+            if (expected == "XX")
             {
-                ("1NT X Pass Pass XX", 2, Balanced16),
-                ("1NT X XX", 4, Advancer),
-                ("1NT X XX", 4, AdvancerBust),
-                ("1NT X XX Pass", 1, Balanced16),
-            };
-            foreach (var (auction, seat, hand) in auctions)
-            {
-                var ps = NextToAct("N", seat, hand, auction, Std);
-                Assert.AreNotEqual(Risk.Undoubled, ps.BiddingState.Contract.Risk,
-                    "fixture " + auction + " no longer describes a doubled or redoubled contract");
-                Assert.IsFalse(Cappelletti.AppliesAt(ps),
-                    "Cappelletti fired in " + auction + " with the contract " + ps.BiddingState.Contract.Risk);
+                var text = string.Join(" | ", details.Annotations.Select(a => a.Text));
+                StringAssert.Contains(text, UserText.CappellettiRedoubleValues,
+                    "the redouble does not publish 10+ values: " + text);
+                
+                var shown = details.ShowHand();
+                Assert.IsTrue((shown.Points?.Min ?? shown.HighCardPoints?.Min ?? 0) >= 10,
+                    "the redouble was bid by a hand below the agreed 10+");
             }
         }
 
-        // ══════════════════════════════════════════════════════════════════════
-        // E. Fundamental 3 - opponent INTERFERENCE over our Cappelletti calls
-        // ══════════════════════════════════════════════════════════════════════
-
         [TestMethod]
-        [DataRow("1NT 2C 2D", 4, Advancer, DisplayName = "a bid over the one-suited overcall")]
-        [DataRow("1NT 2C 2D", 4, AdvancerBust, DisplayName = "a bid over the one-suited overcall, bust advancer")]
-        [DataRow("1NT 2C X", 4, Advancer, DisplayName = "a double of the one-suited overcall")]
-        [DataRow("1NT 2D 2H", 4, Advancer, DisplayName = "a bid over the both-majors overcall")]
-        [DataRow("1NT 2H 2S", 4, Advancer, DisplayName = "a bid over hearts-and-a-minor")]
-        [DataRow("1NT 2S 2NT", 4, Advancer, DisplayName = "a bid over spades-and-a-minor")]
-        [DataRow("1NT 2NT 3C", 4, Advancer, DisplayName = "a bid over the both-minors overcall")]
-        public void Interference_OverAnOvercallIsANamedGap(string auction, int seat, string hand)
+        [DataRow("1NT 2C X", "8762.5432.54.432", DisplayName = "a bust never redoubles for the pair")]
+        [DataRow("1NT 2C Pass 2D X", "8762.5432.54.432", DisplayName = "nor does the overcaller with a bust")]
+        public void Interference_RedoubleIsGatedOnValues(string auction, string hand)
         {
-            var details = Chosen("N", seat, hand, auction, Std);
-            Assert.IsNotNull(details.Call, "the engine refused to bid a contested position");
-            Assert.AreEqual(Cappelletti.GapInterference, Cappelletti.GapNameOf(details),
-                "interference over " + auction + " was answered with no caveat");
+            var details = Chosen("N", auction.Contains("Pass") ? 2 : 4, hand, auction, Std);
+            Assert.AreNotEqual("XX", details.Call.ToString(),
+                "a bust redoubled, so the 10+ promise on the call is a lie");
         }
 
         [TestMethod]
-        [DataRow("1NT 2C Pass 2D X", 2, OneSuitedSpades, DisplayName = "their double of the relay")]
-        [DataRow("1NT 2C Pass 2D 2H", 2, OneSuitedSpades, DisplayName = "their bid over the relay")]
-        [DataRow("1NT 2H Pass 2NT X", 2, HeartsAndClubs, DisplayName = "their double of the minor-suit ask")]
-        [DataRow("1NT 2D Pass 2NT 3C", 2, BothMajors, DisplayName = "their bid over the major invitation")]
-        public void Interference_OverOurContinuationIsANamedGapOnTheOvercallersRebid(
-            string auction, int seat, string hand)
+        [DataRow("1NT 2C Pass 2D 3C", "AQJ987.62.54.432", "3S", DisplayName = "the overcaller names spades over their bid")]
+        [DataRow("1NT 2C Pass 2D 2H", "AQJ987.62.54.432", "2S", DisplayName = "the overcaller names spades over their hearts")]
+        [DataRow("1NT 2H Pass 2NT 3C", "6.AQJ98.KQJ98.43", "3D", DisplayName = "the minor ask answered in diamonds")]
+        public void Interference_OvercallersRebidOverTheirInterferenceResolvesTheAsk(
+            string auction, string hand, string expected)
         {
-            // The published gap covers interference over ANY of our Cappelletti calls, and the
-            // relay, the minor-suit ask and the major invitation are all Cappelletti calls.  These
-            // positions used to be answered by the convention's own rung with no caveat at all,
-            // which is a gap the engine claimed it did not have.
-            var details = Chosen("N", seat, hand, auction, Std);
-            Assert.IsNotNull(details.Call, "the engine refused to bid a contested position");
-            Assert.AreEqual(Cappelletti.GapInterference, Cappelletti.GapNameOf(details),
-                "interference over " + auction + " was answered as if the ask were still uncontested");
-        }
-
-        [TestMethod]
-        [DataRow("1NT 2C Pass 2D Pass", 2, OneSuitedSpades, "2S", DisplayName = "the relay is answered")]
-        [DataRow("1NT 2H Pass 2NT Pass", 2, HeartsAndClubs, "3C", DisplayName = "the minor ask is answered")]
-        [DataRow("1NT 2D Pass 2NT Pass", 2, BothMajors, "3H", DisplayName = "the invitation is answered")]
-        [DataRow("1NT 2C Pass", 4, Advancer, "2D", DisplayName = "the uncontested advance takes the relay")]
-        [DataRow("1NT 2D Pass", 4, Advancer, "2S", DisplayName = "the uncontested major preference")]
-        public void Interference_UncontestedPositionsStillGetTheConventionAndNoCaveat(
-            string auction, int seat, string hand, string expected)
-        {
-            var details = Chosen("N", seat, hand, auction, Std);
-            Assert.IsNull(Cappelletti.GapNameOf(details),
-                "an uncontested Cappelletti position was stamped as a gap: " + auction);
+            var details = Chosen("N", 2, hand, auction, Std);
             Assert.AreEqual(expected, details.Call.ToString(),
-                "the uncontested answer changed for " + auction);
+                "the overcaller's contested rebid changed for " + auction);
+            Assert.IsNull(Cappelletti.GapNameOf(details),
+                "interference over our ask was still reported as a gap");
+            Assert.AreEqual(Cappelletti.PositionOvercallerRebidOverInterference,
+                Cappelletti.PositionOf(NextToAct("N", 2, hand, auction, Std)));
         }
 
         [TestMethod]
-        public void Interference_AContestedPositionIsNeverReportedAsApplicable()
+        public void Interference_UncontestedPositionsStillGetTheConventionAndNoAnnotation()
         {
-            // Applicability and the gap stamp must agree: a position the gate calls contested may
-            // not also be reported as inside the agreement.
-            var contested = new[]
+            // The other direction of the same truth: a modelled contested position must not have
+            // disturbed an uncontested one.  Every expected call is the measured uncontested answer.
+            var cases = new[]
             {
-                ("1NT 2C 2D", 4, Advancer),
-                ("1NT 2C X", 4, Advancer),
-                ("1NT X XX", 4, Advancer),
-                ("1NT X Pass Pass XX", 2, Balanced16),
+                ("1NT 2C Pass 2D Pass", 2, OneSuitedSpades, "2S"),
+                ("1NT 2H Pass 2NT Pass", 2, HeartsAndClubs, "3C"),
+                ("1NT 2D Pass 2NT Pass", 2, BothMajors, "3H"),
+                ("1NT 2C Pass", 4, Advancer, "2D"),
+                ("1NT 2D Pass", 4, Advancer, "2S"),
             };
-            foreach (var (auction, seat, hand) in contested)
+            foreach (var (auction, seat, hand, expected) in cases)
             {
                 var details = Chosen("N", seat, hand, auction, Std);
-                Assert.IsNotNull(Cappelletti.GapNameOf(details),
-                    auction + " produced a call with no gap name");
-                CollectionAssert.Contains(Cappelletti.ReportedGaps.ToList(), Cappelletti.GapNameOf(details),
-                    auction + " was stamped with a name that is not a published gap");
+                Assert.IsNull(Cappelletti.GapNameOf(details),
+                    "an uncontested Cappelletti position was stamped as a gap: " + auction);
+                Assert.AreEqual(expected, details.Call.ToString(),
+                    "the uncontested answer changed for " + auction);
             }
         }
 
         [TestMethod]
         public void Interference_NoContestedPositionThrowsOrRefusesToBid()
         {
-            // The engine must never refuse to bid.  This sweep exists because a contested position
-            // can still be under a one-round force (partner's relay doubled), and a fall-through
-            // that produced no endorsed call would surface as an AuctionException instead of a bid.
+            // The engine must never refuse to bid, in either direction and whichever of their calls
+            // arrives.  This sweep is what makes "remove GapInterference from the stampable set"
+            // an evidenced claim rather than an assertion.
             var auctions = new[]
             {
                 ("N", "1NT 2C 2D", 4, Advancer),
@@ -580,6 +720,7 @@ namespace TestBridgeBidder
                 ("N", "1NT 2C X", 4, Advancer),
                 ("N", "1NT 2D 2H", 4, Advancer),
                 ("N", "1NT 2H 2S", 4, Advancer),
+                ("N", "1NT 2S 2NT", 4, Advancer),
                 ("N", "1NT 2NT 3C", 4, Advancer),
                 ("N", "1NT 2C Pass 2D X", 2, OneSuitedSpades),
                 ("N", "1NT 2C Pass 2D 2H", 2, OneSuitedSpades),
@@ -588,23 +729,28 @@ namespace TestBridgeBidder
                 ("N", "1NT X XX", 4, Advancer),
                 ("N", "1NT X XX", 4, AdvancerBust),
                 ("N", "1NT X Pass Pass XX", 2, Balanced16),
-                ("W", "Pass 1NT Pass Pass", 1, OneSuitedSpades),
+                ("W", PassedBalancing, 1, OneSuitedSpades),
+                ("W", PassedBalancing, 1, AdvancerBust),
+                
             };
             foreach (var (dealer, auction, seat, hand) in auctions)
             {
-                var details = Chosen(dealer, seat, hand, auction, Std);
-                Assert.IsNotNull(details, "no call produced for " + auction);
-                Assert.IsNotNull(details.Call, "no call produced for " + auction);
+                foreach (var conventions in new[] { Std, Mod, On, OnMod, null })
+                {
+                    var details = Chosen(dealer, seat, hand, auction, conventions);
+                    Assert.IsNotNull(details, "no call produced for " + auction);
+                    Assert.IsNotNull(details.Call, "no call produced for " + auction);
+                }
             }
         }
 
         [TestMethod]
         public void Interference_AContestedMenuAlwaysLeavesALegalAnswer()
         {
-            // The fall-through must never leave a seat with nothing to do.  Pass has to be on the
-            // menu and every entry has to be a legal next call, otherwise the named gap would be
-            // a refusal to bid rather than a documented fall-back.
-            foreach (var auction in new[] { "1NT 2C 2D", "1NT 2C X", "1NT X XX", "1NT 2D 2H" })
+            // The fundamentals ladder must never leave a seat with nothing to do.  Pass has to be on
+            // the menu and every entry has to be a legal next call, otherwise the modelled answer
+            // would be a refusal in disguise.
+            foreach (var auction in new[] { "1NT 2C 2D", "1NT 2C X", "1NT X XX", "1NT 2D 2H", "1NT 2C Pass 2D X" })
             {
                 var ps = NextToAct("N", 4, Advancer, auction, Std);
                 var menu = ps.GetPositionCalls();
@@ -642,26 +788,273 @@ namespace TestBridgeBidder
             CollectionAssert.Contains(off, "Pass");
         }
 
+        [TestMethod]
+        public void Interference_NoConventionConfiguredMeansNothingIsClaimed()
+        {
+            // Negative arm for the same positions: a pair that never selected the convention gets
+            // the natural answer and no Cappelletti annotation of any kind.
+            foreach (var auction in new[] { "1NT 2C 2D", "1NT 2C X", "1NT X XX" })
+            {
+                var details = Chosen("N", 4, Advancer, auction, null);
+                Assert.IsNull(Cappelletti.GapNameOf(details));
+                Assert.IsFalse(details.Annotations.Any(a =>
+                    a.Text.StartsWith(UserText.CappellettiUnsupported, StringComparison.Ordinal) ||
+                    a.Text.StartsWith(UserText.CappellettiAfterPassOff, StringComparison.Ordinal)),
+                    "a pair with no convention configured was told about Cappelletti in " + auction);
+                Assert.IsNull(Cappelletti.PositionOf(NextToAct("N", 4, Advancer, auction, null)),
+                    auction + ": the gate named a Cappelletti position with no convention selected");
+            }
+        }
+
         // ══════════════════════════════════════════════════════════════════════
-        // F. Every stampable gap is actually produced by a reachable position
+        // E. FUNDAMENTAL 3 - the applicable doubled and redoubled 1NT
         // ══════════════════════════════════════════════════════════════════════
 
         [TestMethod]
-        public void Gaps_EveryStampedGapIsProducedBySomeReachablePosition()
+        public void Redouble_TheGateReadsTheContractRiskNotANeighboursLastCall()
         {
-            // The published list may not advertise a stamp the engine never applies.  Each row is
-            // a real auction, and the union of what they produce must be exactly StampedGaps.
-            var produced = new HashSet<string>(StringComparer.Ordinal)
-            {
-                GapOf("W", 1, OneSuitedSpades, "Pass 1NT Pass Pass", Std),
-                GapOf("N", 4, Advancer, "1NT 2C 2D", Std),
-                GapOf("N", 4, Advancer, "1NT X XX", Std),
-                GapOf("N", 2, Balanced16, "1NT X Pass Pass XX", Std),
-            };
-            produced.Remove(null);
+            // This is the arm that proves the old guard was inert.  In "1NT X Pass Pass XX" the
+            // overcaller's right-hand opponent REDOUBLED, so a gate keyed on
+            // RightHandOpponent.Doubled saw nothing; only Contract.Risk records it.  Removing the
+            // Risk condition from EvaluateTrigger reddens here.
+            const string auction = "1NT X Pass Pass XX";
+            var ps = NextToAct("N", 2, Balanced16, auction, Std);
 
-            CollectionAssert.AreEquivalent(Cappelletti.StampedGaps.ToList(), produced.ToList(),
-                "the set of gaps the engine can stamp on a call is not the set it publishes");
+            Assert.AreEqual(Risk.Redoubled, ps.BiddingState.Contract.Risk, "the contract is not redoubled");
+            Assert.IsFalse(ps.RightHandOpponent.Doubled,
+                "RHO's last call is a redouble, so the old RHO-based guard could never fire here");
+            Assert.AreEqual(Bid._1NT, ps.BiddingState.Contract.Bid);
+            Assert.IsTrue(ps.IsOpponentsContract);
+            Assert.IsFalse(Cappelletti.AppliesAt(ps),
+                "the artificial rungs re-fired over a redoubled 1NT");
+            Assert.AreEqual(Cappelletti.PositionDoublerSecondTurn, Cappelletti.PositionOf(ps),
+                "the doubler's second turn is not named as a modelled position");
+        }
+
+        [TestMethod]
+        [DataRow("1NT X Pass Pass XX", 2, "8762.5432.54.432", "Pass", DisplayName = "doubler's second turn: leave it in")]
+        [DataRow("1NT X XX Pass Pass", 2, "KQJ9.AQT.KJ9.T87", "Pass", DisplayName = "the other order: leave it in")]
+        [DataRow("1NT X Pass Pass XX", 2, "AQJ987.62.54.432", "2S", DisplayName = "a light escape with a long suit")]
+        [DataRow("1NT X XX Pass Pass", 2, "AQJ987.62.54.432", "2S", DisplayName = "the other order: light escape")]
+        public void Redouble_DoublerSecondTurnLeavesItInOrEscapesNaturally(string auction, int seat, string hand, string expected)
+        {
+            var details = Chosen("N", seat, hand, auction, Std);
+            Assert.AreEqual(expected, details.Call.ToString(), auction + " with " + hand + " changed");
+            Assert.IsNull(Cappelletti.GapNameOf(details),
+                "the doubler's second turn is still reported as a gap");
+            var text = string.Join(" | ", details.Annotations.Select(a => a.Text));
+            StringAssert.Contains(text, expected == "Pass"
+                ? UserText.CappellettiLeaveItIn : UserText.CappellettiLightEscape,
+                "the answer does not publish its agreed meaning: " + text);
+        }
+
+        [TestMethod]
+        [DataRow("8762.5432.54.432", "Pass", DisplayName = "a bust passes: to play")]
+        [DataRow("KJ98.987.5432.76", "Pass", DisplayName = "no five-card suit: to play")]
+        [DataRow("AQJ987.62.54.432", "2S", DisplayName = "six spades and a bust: run out")]
+        [DataRow("632.AQJ987.54.43", "2H", DisplayName = "six hearts: run out")]
+        public void Redouble_AdvancerRunsOutNaturallyOrPlaysIt(string hand, string expected)
+        {
+            // 1NT-(X)-(XX): the artificial rungs are OFF.  A new suit is a NATURAL run-out - the
+            // denomination is the suit, which is the opposite of what 2C/2D mean uncontested.
+            var details = Chosen("N", 4, hand, "1NT X XX", Std);
+            Assert.AreEqual(expected, details.Call.ToString(),
+                "the advancer's answer over the redouble changed for " + hand);
+            Assert.AreEqual(Cappelletti.PositionAdvancerOverTheirRedouble,
+                Cappelletti.PositionOf(NextToAct("N", 4, hand, "1NT X XX", Std)));
+            Assert.IsNull(Cappelletti.GapNameOf(details),
+                "the advancer's call over a redouble is still reported as a gap");
+
+            if (expected != "Pass")
+            {
+                var shown = details.ShowHand();
+                var suit = ((Bid)details.Call).Suit.Value;
+                Assert.IsTrue(shown.Suits[suit].Shape?.Min >= 5,
+                    expected + " over their redouble promised no length, so it is not a run-out");
+                Assert.IsFalse(details.Annotations.Any(a =>
+                    a.Text.Contains(UserText.CappellettiBothMajors) ||
+                    a.Text.Contains(UserText.CappellettiOneSuited)),
+                    "an artificial rung meaning was forced onto a redoubled 1NT");
+            }
+        }
+
+        [TestMethod]
+        public void Redouble_NotrumpOverTheirRedoubleIsBothMinorsRunout()
+        {
+            // 2NT here is the both-minors RUN-OUT, not the uncontested invite and not the
+            // minor-suit ask: the artificial meanings belong to the rungs, which are off.
+            var details = Chosen("N", 4, BothMinors, "1NT X XX", Std);
+            Assert.AreEqual("2NT", details.Call.ToString());
+            var text = string.Join(" | ", details.Annotations.Select(a => a.Text));
+            StringAssert.Contains(text, UserText.CappellettiRedoubleBothMinors,
+                "2NT over their redouble does not say both minors: " + text);
+            var shown = details.ShowHand();
+            Assert.IsTrue(shown.Suits[Suit.Clubs].Shape?.Min >= 4 &&
+                          shown.Suits[Suit.Diamonds].Shape?.Min >= 4,
+                "2NT over their redouble published no minor length");
+            Assert.IsNull(Cappelletti.GapNameOf(details));
+        }
+
+        [TestMethod]
+        public void Redouble_NoArtificialMeaningIsForcedOntoTheAuction()
+        {
+            // The sweep the spec asks for: whatever the hand, no call over a doubled or redoubled
+            // 1NT may claim a rung meaning.
+            foreach (var hand in new[] { OneSuitedSpades, BothMajors, Balanced16, Advancer, AdvancerBust, BothMinors, HeartsAndClubs })
+            {
+                foreach (var auction in new[] { "1NT X XX", "1NT X Pass Pass XX", "1NT X XX Pass Pass" })
+                {
+                    var seat = auction == "1NT X XX" ? 4 : 2;
+                    var details = Chosen("N", seat, hand, auction, Std);
+                    Assert.IsNotNull(details.Call, auction + " produced no call for " + hand);
+                    Assert.IsNull(Cappelletti.GapNameOf(details),
+                        auction + " is still reported as a gap");
+                    foreach (var annotation in details.Annotations)
+                    {
+                        Assert.IsFalse(annotation.Text.Contains(UserText.CappellettiPenalty),
+                            auction + " still claims the penalty rung for " + hand);
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
+        public void DoubledOneNotrump_TheUndoubledPenaltyAdvanceIsStillInsideTheAgreement()
+        {
+            // 1NT - X - Pass: our own penalty double, uncontested.  The advance structure applies
+            // and must carry no caveat - otherwise the engine would be reporting a hole it does not
+            // have.  This behaviour is explicitly unchanged by the fundamentals work.
+            const string auction = "1NT X Pass";
+            var ps = NextToAct("N", 4, Advancer, auction, Std);
+            Assert.AreEqual(Risk.Doubled, ps.BiddingState.Contract.Risk,
+                "the fixture no longer describes a doubled 1NT");
+
+            var details = Chosen("N", 4, Advancer, auction, Std);
+            Assert.IsNull(Cappelletti.GapNameOf(details),
+                "an uncontested advance after our penalty double was stamped as a gap");
+            Assert.AreEqual("Pass", details.Call.ToString());
+            Assert.AreEqual(Cappelletti.PositionAdvancePenaltyDouble, Cappelletti.PositionOf(ps));
+        }
+
+        [TestMethod]
+        public void DoubledOneNotrump_TheRungsNeverReFireOverADoubledContract()
+        {
+            // AppliesAt must stay false in every doubled and redoubled position: the rungs are the
+            // trigger, and the trigger needs an undoubled 1NT.
+            var auctions = new[]
+            {
+                ("1NT X Pass Pass XX", 2, Balanced16),
+                ("1NT X XX", 4, Advancer),
+                ("1NT X XX", 4, AdvancerBust),
+                ("1NT X XX Pass Pass", 2, Balanced16),
+                ("1NT X Pass", 4, Advancer),
+            };
+            foreach (var (auction, seat, hand) in auctions)
+            {
+                var ps = NextToAct("N", seat, hand, auction, Std);
+                Assert.AreNotEqual(Risk.Undoubled, ps.BiddingState.Contract.Risk,
+                    "fixture " + auction + " no longer describes a doubled or redoubled contract");
+                Assert.IsFalse(Cappelletti.AppliesAt(ps),
+                    "the artificial rungs fired in " + auction);
+            }
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // F. The fundamentals facts: computed, partitioned, and not a copy
+        // ══════════════════════════════════════════════════════════════════════
+
+        [TestMethod]
+        public void Gaps_NoGapIsStampedOnAnyCallAnywhere()
+        {
+            // StampedGaps is the set GapNameOf can return.  Empty is a CLAIM, so it is tested by
+            // sweeping the whole reachable table plus the near misses and reading the gap back off
+            // the call the engine actually chose.
+            var produced = new List<string>();
+            foreach (var (auction, seat, hand, modifiers) in ReachableRows())
+            {
+                var conventions = modifiers.Length == 0 ? Std : Std + "," + modifiers;
+                var details = Chosen("N", seat, hand, auction, conventions);
+                Assert.IsNotNull(details?.Call, "no call produced for " + auction);
+                var gap = Cappelletti.GapNameOf(details);
+                if (gap != null && !produced.Contains(gap)) produced.Add(gap);
+            }
+
+            CollectionAssert.AreEqual(Cappelletti.StampedGaps.ToList(), produced,
+                "the gaps the engine stamps on a call are not the gaps it publishes");
+        }
+
+        [TestMethod]
+        public void Fundamentals_ModelledPositionsAreDistinctAndEveryOneIsProducedByTheTable()
+        {
+            Assert.IsTrue(Cappelletti.ModelledPositions.Length >= 12,
+                "the modelled set shrank; the fundamentals are not implemented");
+            Assert.AreEqual(Cappelletti.ModelledPositions.Length,
+                Cappelletti.ModelledPositions.Distinct(StringComparer.Ordinal).Count(),
+                "two modelled positions share a name");
+
+            foreach (var variant in new[] { Std, Mod })
+            {
+                var report = Cappelletti.FundamentalsReport(variant);
+                CollectionAssert.AreEquivalent(Cappelletti.ModelledPositions.ToList(), report.modelled.ToList(),
+                    variant + ": the reachable table does not produce exactly the modelled positions");
+                Assert.AreEqual(0, report.unmodelled.Length,
+                    variant + ": reachable positions the engine does not model: " +
+                    string.Join(" ; ", report.unmodelled));
+                CollectionAssert.AreEqual(Cappelletti.ReportedGaps.ToList(), report.scopeExclusions.ToList(),
+                    variant + ": the exported scope exclusions are not Cappelletti.ReportedGaps");
+            }
+        }
+
+        [TestMethod]
+        public void Fundamentals_CompleteIsComputedFromTheModelledSetNotDeclared()
+        {
+            // The invariant the capability contract rests on: complete says the reachable table is
+            // fully covered, so it moves the moment a position stops being modelled.  Asserted as a
+            // relation, not as `is true`, and the relation is then checked in the other direction by
+            // the mutation plant that empties the table.
+            foreach (var variant in new[] { Std, Mod })
+            {
+                var report = Cappelletti.FundamentalsReport(variant);
+                var expected = report.unmodelled.Length == 0 &&
+                               report.modelled.Length == Cappelletti.ModelledPositions.Length &&
+                               Cappelletti.ModelledPositions.All(p => report.modelled.Contains(p));
+                Assert.AreEqual(expected, report.complete,
+                    variant + ": complete is not computed from the modelled-position set");
+                Assert.AreEqual(Cappelletti.FundamentalsAreComplete(),
+                    Cappelletti.FundamentalsReport(Std).complete &&
+                    Cappelletti.FundamentalsReport(Mod).complete,
+                    "FundamentalsAreComplete disagrees with the per-variant reports");
+                Assert.IsTrue(report.complete,
+                    variant + ": " + string.Join(" ; ", report.unmodelled));
+            }
+
+            // And it is not the same question as `support`: the two scope exclusions keep support
+            // partial while fundamentals are complete, which is exactly the distinction Greta's
+            // supportGate has to read.
+            Assert.IsTrue(Cappelletti.FundamentalsAreComplete());
+            Assert.AreEqual(BiddingSupport.Partial, BiddingIdentifiers.SupportForConvention(Std));
+            Assert.AreEqual(2, Cappelletti.ReportedGaps.Length);
+        }
+
+        [TestMethod]
+        public void Fundamentals_SupportStaysPartialAndIsStillDerivedFromTheGapList()
+        {
+            // The rule this work must NOT change: support is Full iff ReportedGaps is empty.  Two
+            // legitimate exclusions remain, so partial stays - even though complete is true.
+            foreach (var id in new[] { Std, Mod })
+            {
+                var gaps = BiddingIdentifiers.UnsupportedContinuationsForConvention(id);
+                Assert.AreEqual(gaps.Length == 0 ? BiddingSupport.Full : BiddingSupport.Partial,
+                    BiddingIdentifiers.SupportForConvention(id),
+                    id + ": support is not a function of the reported gap list");
+            }
+
+            // Both ends of the scale stay reachable, so the rule above is a derivation and not a
+            // label: an identifier the engine reports no gaps for still reads Full, which a
+            // hard-coded Partial could never do.
+            Assert.AreEqual(BiddingSupport.Full, BiddingIdentifiers.SupportForConvention("NotAConvention"));
+            Assert.AreEqual(BiddingSupport.Partial, BiddingIdentifiers.SupportForConvention(Std));
+            Assert.AreEqual(BiddingSupport.Partial, BiddingIdentifiers.SupportForConvention(Mod));
         }
 
         [TestMethod]
@@ -678,6 +1071,8 @@ namespace TestBridgeBidder
                 ("N", 2, BothMajors, "1NT"), ("N", 2, Balanced16, "1NT"),
                 ("N", 4, Advancer, "1NT 2D Pass"), ("N", 4, AdvancerBust, "1NT X Pass"),
                 ("N", 2, OneSuitedSpades, "1NT 2C Pass 2D Pass"),
+                ("N", 4, Advancer, "1NT 2C 2D"), ("N", 4, Advancer, "1NT X XX"),
+                ("W", 1, OneSuitedSpades, PassedBalancing),
             };
             foreach (var (dealer, seat, hand, auction) in auctions)
             {
@@ -695,7 +1090,7 @@ namespace TestBridgeBidder
             var hands = new[]
             {
                 (OneSuitedSpades, "2C"), (BothMajors, "2D"), (HeartsAndClubs, "2H"),
-                ("AQJ98.62.KQJ98.4", "2S"), ("62.5.AQJ98.KQJ98", "2NT"), (Balanced16, "X"),
+                ("AQJ98.62.KQJ98.4", "2S"), (BothMinors, "2NT"), (Balanced16, "X"),
             };
             foreach (var (hand, expected) in hands)
             {
@@ -710,14 +1105,15 @@ namespace TestBridgeBidder
         [TestMethod]
         public void Gaps_TheCorrectionAfterPartnerPassesIsInsideTheAgreementAlthoughContested()
         {
-            // The one deliberately unguarded continuation: the overcaller only gets this turn when
-            // the 1NT opener has reopened, so requiring a pass in between would make the correction
-            // unreachable and strand the pair in 2C on a six-card heart hand.  It must therefore
-            // NOT be reported as an interference gap.
+            // The contested-by-nature correction: the overcaller only gets this turn when the 1NT
+            // opener has reopened, so it must not be routed to the interference ladder's "nothing to
+            // describe" answer - it must correct to its own suit and carry no gap.
             const string auction = "1NT 2C Pass Pass X";
             var details = Chosen("N", 2, OneSuitedHearts, auction, Std);
             Assert.IsNull(Cappelletti.GapNameOf(details),
-                "the correction after partner's pass was reported as unsupported interference");
+                "the correction after partner's pass was reported as unsupported");
+            Assert.AreEqual(Cappelletti.PositionCorrectionAfterPass,
+                Cappelletti.PositionOf(NextToAct("N", 2, OneSuitedHearts, auction, Std)));
             Assert.AreEqual("2H", details.Call.ToString(),
                 "the overcaller must correct to the suit it actually holds");
         }
@@ -725,22 +1121,40 @@ namespace TestBridgeBidder
         [TestMethod]
         public void Gaps_TheSuggestedBidProjectionAgreesWithTheCallDetails()
         {
-            // POST /suggest-bid answers with the call text; the explain capability answers with
-            // the CallDetails.  The two must never disagree about which call is suggested.
+            // POST /suggest-bid answers with the call text; the explain capability answers with the
+            // CallDetails.  The two must never disagree about which call is suggested - including
+            // for the positions this change added.
             var cases = new[]
             {
-                ("N", 2, BothMajors, "1NT"), ("W", 1, OneSuitedSpades, "Pass 1NT Pass Pass"),
-                ("N", 4, Advancer, "1NT 2C 2D"), ("N", 2, Balanced16, "1NT X Pass Pass XX"),
-                ("N", 4, Advancer, "1NT X XX"), ("N", 2, OneSuitedSpades, "1NT 2C Pass 2D Pass"),
+                ("N", 2, BothMajors, "1NT"), ("W", 1, OneSuitedSpades, PassedBalancing),
+                ("W", 1, OneSuitedSpades, PassedBalancing), ("N", 4, Advancer, "1NT 2C 2D"),
+                ("N", 4, BothMinors, "1NT X XX"), ("N", 2, Balanced16, "1NT X Pass Pass XX"),
+                ("N", 2, OneSuitedSpades, "1NT 2C Pass 2D 3C"),
             };
             foreach (var (dealer, seat, hand, auction) in cases)
             {
+                var conventions = auction == PassedBalancing ? On : Std;
                 var viaText = BridgeBidder.SuggestBid(Deal(dealer, seat, hand), "None", auction,
-                    Sys, Sys, Std, Std);
-                var viaDetails = Chosen(dealer, seat, hand, auction, Std).Call.ToString();
+                    Sys, Sys, conventions, conventions);
+                var viaDetails = Chosen(dealer, seat, hand, auction, conventions).Call.ToString();
                 Assert.AreEqual(viaText, viaDetails,
                     "SuggestBid and SuggestCallDetails disagree for " + auction);
             }
         }
+
+        /// <summary>
+        /// The same rows the engine publishes in <see cref="Cappelletti.ReachablePositions"/>,
+        /// re-read here so the sweep cannot silently drift from the table the export measures.
+        /// The standard-variant auction is the one used; the modified variant is covered by the
+        /// completeness arms.
+        /// </summary>
+        private static IEnumerable<(string Auction, int Seat, string Hand, string Modifiers)> ReachableRows()
+        {
+            foreach (var r in Cappelletti.ReachablePositions)
+            {
+                yield return (r.Auction, r.Seat, r.Hand, r.Modifiers);
+            }
+        }
     }
 }
+

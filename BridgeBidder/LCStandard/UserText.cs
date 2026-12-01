@@ -28,7 +28,30 @@ namespace BridgeBidding
         // position is reported as outside the convention instead of being described as part of
         // it.  Same device as PrecisionUnsupported below: the engine must always return a legal
         // call, but a caller that asks can always tell which of the two it got.
+        //
+        // Since the fundamentals were implemented this prefix marks a GAP, and the engine reports
+        // only two of them (a non-1NT opening and the advanced continuations), neither of which it
+        // ever stamps on a call.  It is kept because GapNameOf reads it and the wire contract
+        // publishes it: a position that stops being modelled must come back through here, and
+        // Cappelletti.StampedGaps is the array that says whether it did.
         public static string CappellettiUnsupported = "Unsupported Cappelletti position";
+        // A SEPARATE agreement, not a hole in one: the pair that has not switched on
+        // CappellettiAfterPass plays the natural/competitive ladder in the passed-hand seat, and
+        // the engine says so on the call so a reader is never left to infer it.  Deliberately NOT
+        // the unsupported prefix above, because the answer is the agreed one.
+        public static string CappellettiAfterPassOff = "Cappelletti not agreed for a passed hand";
+        public static string CappellettiAfterPassTakenout = "takeout double by a passed hand";
+        public static string CappellettiInterferenceTakeout = "takeout of the unbid suits";
+        public static string CappellettiInterferenceCueAsk = "cue-bid ask in the opponents' suit";
+        public static string CappellettiInterferencePass = "no fit and nothing to describe now";
+        public static string CappellettiInterferenceNotrump = "natural competitive invitation";
+        public static string CappellettiStaysOn = "the convention stays on over a double";
+        public static string CappellettiRedoubleValues = "redouble, 10+ values";
+        public static string CappellettiRedoubleRunout = "natural run-out, 5+ cards, weak";
+        public static string CappellettiRedoubleBothMinors = "both minors, run-out";
+        public static string CappellettiRedoublePenalty = "values for penalty over their redouble";
+        public static string CappellettiLeaveItIn = "leave the redoubled 1NT in for penalty";
+        public static string CappellettiLightEscape = "light natural escape from the redoubled 1NT";
         public static string Gerber = "Gerber";
         public static string JacobyTransfer = "Jacoby Transfer";
         public static string Jacoby2NT = "Jacoby 2NT";

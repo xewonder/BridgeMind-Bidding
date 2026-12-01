@@ -11,23 +11,29 @@
             {
                 calls = Open.GetPositionCalls(ps);
             }
-            else if (ps.Role == PositionRole.Overcaller && ps.RoleRound == 1)
+            else if (ps.Role == PositionRole.Overcaller &&
+                     (ps.RoleRound == 1 || Cappelletti.AppliesAt(ps)))
             {
+                // The second half of the condition is the passed-hand trigger: with the
+                // CappellettiAfterPass agreement ON, a seat that opened with Pass is in the
+                // trigger position and belongs on this ladder, where InitiateConvention redefines
+                // Double and the 2-level calls.  With it OFF, AppliesAt is false and the seat falls
+                // through to the competitive ladder below, which is the agreed natural answer.
                 calls = Overcall.GetPositionCalls(ps);
             }
             else
             {
+                var fundamentals = Cappelletti.FundamentalsCalls(ps);
+                if (fundamentals != null) return fundamentals;
                 calls = new PositionCalls(ps);
                 calls.AddRules(Compete.CompBids);
             }
 
-            // Cappelletti honesty.  A partnership that configured the convention gets a natural
-            // call here whenever the auction is Cappelletti-shaped but outside its trigger scope
-            // - a passed hand in the balancing seat, or a 1NT the opponents have redoubled - and
-            // those positions never reach Cappelletti.InitiateConvention at all.  Without this
-            // stamp the engine would hand back a natural-looking overcall to a pair that had just
-            // been told the convention was in force.  It is a no-op in every other position,
-            // including every position where the convention did fire.
+            // Cappelletti honesty.  A seat whose answer does NOT come from the convention - today
+            // that is only the passed hand whose CappellettiAfterPass agreement is off - is told
+            // which agreement governs the call it was handed.  It is a no-op everywhere else,
+            // including every position the convention does bid, so it is safe to call here
+            // unconditionally.
             Cappelletti.MarkOutsideTriggerScope(calls, ps);
             return calls;
         }
