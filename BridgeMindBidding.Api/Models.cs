@@ -124,7 +124,8 @@ public sealed record ConventionDescriptor(
     [property: JsonPropertyName("reportedGapSource")] string ReportedGapSource,
     [property: JsonPropertyName("incompatibleWith")] IReadOnlyList<string> IncompatibleWith,
     [property: JsonPropertyName("unsupportedContinuations")] IReadOnlyList<string> UnsupportedContinuations,
-    [property: JsonPropertyName("triggerScope")] TriggerScopeDescriptor? TriggerScope);
+    [property: JsonPropertyName("triggerScope")] TriggerScopeDescriptor? TriggerScope,
+    [property: JsonPropertyName("fundamentals")] ConventionFundamentalsDescriptor? Fundamentals);
 
 /// <summary>The engine's own statement of which auctions a convention covers.</summary>
 public sealed record TriggerScopeDescriptor(
@@ -133,6 +134,35 @@ public sealed record TriggerScopeDescriptor(
     [property: JsonPropertyName("doesNotTriggerOn")] IReadOnlyList<string> DoesNotTriggerOn,
     [property: JsonPropertyName("evaluatedBy")] string EvaluatedBy,
     [property: JsonPropertyName("reportedBy")] string ReportedBy);
+
+/// <summary>
+/// The engine's measured per-position completeness claim for one convention.
+///
+/// THIS IS THE FIELD THAT MAKES AVAILABILITY LIVE RATHER THAN PINNED. A front end used to have to
+/// carry its own copy of "is every position this agreement can reach actually modelled", because
+/// the only completeness signal on this wire was <c>support</c>, and <c>support</c> is derived from
+/// the gap list - so an agreement with two legitimate SCOPE exclusions reports <c>partial</c>
+/// forever and can never answer the question. Here the two facts are separated and both are
+/// computed by the engine: <c>complete</c> replays the reachable-position table through the same
+/// gate <c>POST /suggest-bid</c> bids through, and <c>scopeExclusions</c> names what the pair never
+/// agreed rather than what this build cannot do.
+///
+/// Null on a descriptor the engine makes no claim for. Absent and <c>complete: false</c> are
+/// deliberately DIFFERENT statements, and a consumer must treat absent as no claim at all.
+/// </summary>
+/// <param name="Complete">True only when every reachable position named a modelled position.</param>
+/// <param name="Modelled">Position names the replay produced, in table order.</param>
+/// <param name="Unmodelled">Rows the replay could not name. Non-empty forces <see cref="Complete"/> false.</param>
+/// <param name="ScopeExclusions">Positions outside the agreement by design, not gaps in it.</param>
+/// <param name="ReachablePositionCount">Size of the table the claim was measured over.</param>
+/// <param name="MeasuredBy">The engine member that computed it, so a reader can verify rather than trust.</param>
+public sealed record ConventionFundamentalsDescriptor(
+    [property: JsonPropertyName("complete")] bool Complete,
+    [property: JsonPropertyName("modelled")] IReadOnlyList<string> Modelled,
+    [property: JsonPropertyName("unmodelled")] IReadOnlyList<string> Unmodelled,
+    [property: JsonPropertyName("scopeExclusions")] IReadOnlyList<string> ScopeExclusions,
+    [property: JsonPropertyName("reachablePositionCount")] int ReachablePositionCount,
+    [property: JsonPropertyName("measuredBy")] string MeasuredBy);
 
 /// <summary>A token that is refused with a 400, and why.</summary>
 public sealed record RejectedTokenDescriptor(
@@ -194,8 +224,13 @@ public sealed record BiddingOptionsResponse(
     /// Bumped whenever a field is ADDED to this response.  Additive changes do not break a
     /// consumer that reads the fields it knows, but a consumer that pins the shape needs to be
     /// able to tell the two apart.  1 is the shape published before capability reporting existed.
+    /// 2 added <c>support</c>/<c>supportDerivedFrom</c>/<c>reportedGap*</c>/<c>triggerScope</c>
+    /// and the capability model.  3 adds <c>conventions[].fundamentals</c>, the engine's measured
+    /// per-position completeness claim - purely additive, and null rather than defaulted for an
+    /// identifier the engine makes no claim about, so a consumer that reads version 2 fields still
+    /// reads exactly what it used to.
     /// </summary>
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
 
     /// <summary>
     /// Builds the descriptor from the registry alone.  Adding a system or convention to
@@ -235,7 +270,8 @@ public sealed record BiddingOptionsResponse(
                 ConventionGapSource,
                 BiddingIdentifiers.IncompatibleWith(id),
                 BiddingIdentifiers.UnsupportedContinuationsForConvention(id),
-                TriggerScopeOf(id)))
+                TriggerScopeOf(id),
+                FundamentalsOf(id)))
             .ToList(),
         BiddingIdentifiers.RejectedTokens
             .Select(r => new RejectedTokenDescriptor(r.Token, r.Reason))
@@ -288,6 +324,22 @@ public sealed record BiddingOptionsResponse(
             : new TriggerScopeDescriptor(
                 scope.Conditions, scope.TriggersOn, scope.DoesNotTriggerOn,
                 scope.EvaluatedBy, scope.ReportedBy);
+    }
+
+    /// <summary>
+    /// The engine's per-position fundamentals claim for one convention, projected without being
+    /// re-derived.  Null for an identifier the engine publishes no claim for, which is a real
+    /// third state and is NOT written as <c>complete: false</c> - an older caller reading this
+    /// endpoint must be able to tell "this build never says" from "this build says incomplete".
+    /// </summary>
+    private static ConventionFundamentalsDescriptor? FundamentalsOf(string canonicalConventionId)
+    {
+        var claim = BiddingIdentifiers.FundamentalsForConvention(canonicalConventionId);
+        return claim == null
+            ? null
+            : new ConventionFundamentalsDescriptor(
+                claim.Complete, claim.Modelled, claim.Unmodelled, claim.ScopeExclusions,
+                claim.ReachablePositionCount, claim.MeasuredBy);
     }
 
     private static CapabilityModelDescriptor BuildCapabilityModel() => new(

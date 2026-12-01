@@ -324,6 +324,41 @@ namespace BridgeBidding
         }
 
         /// <summary>
+        /// The engine's per-position fundamentals claim for one convention, COMPUTED in a single
+        /// pass over <c>Cappelletti.ReachablePositions</c> and never declared.  This is the member
+        /// both service contracts project, so there is exactly one place the claim is made.
+        ///
+        /// It answers a different question from <see cref="SupportForConvention"/>.  <c>support</c>
+        /// is a function of the gap list, and a convention that honestly declares legitimate SCOPE
+        /// exclusions can never empty that list; <c>fundamentals.complete</c> says whether every
+        /// position the family can actually reach is modelled.  Publishing only <c>support</c>
+        /// therefore left a consumer unable to tell "two agreed positions are simply out of scope"
+        /// from "the engine cannot bid this at all" - which is why a front end had to fall back on a
+        /// pinned fixture.  Both facts are published side by side and neither is derived from the
+        /// other.
+        ///
+        /// Returns null for an identifier the engine publishes no fundamentals claim for, so a
+        /// consumer can distinguish "not claimed" from "claimed incomplete".  A system never
+        /// produces a claim: <c>support</c> discriminates there on its own.
+        /// </summary>
+        public static ConventionFundamentals FundamentalsForConvention(string canonicalConventionId)
+        {
+            if (canonicalConventionId != Cappelletti && canonicalConventionId != ModifiedCappelletti)
+            {
+                return null;
+            }
+            var report = global::BridgeBidding.Cappelletti.FundamentalsReport(canonicalConventionId);
+            return new ConventionFundamentals(
+                report.complete,
+                report.modelled,
+                report.unmodelled,
+                report.scopeExclusions,
+                global::BridgeBidding.Cappelletti.ReachablePositions.Length,
+                "BridgeBidding.Cappelletti.FundamentalsReport(" + canonicalConventionId + ") over " +
+                "BridgeBidding.Cappelletti.ReachablePositions, replayed through EvaluateTrigger");
+        }
+
+        /// <summary>
         /// The trigger scope of a convention, as the engine states it: the conditions that make a
         /// call part of the agreement, the auctions that trigger it, and the auctions that do
         /// NOT.  Published so that scope is DEFINED rather than inferred from the absence of a
@@ -347,6 +382,46 @@ namespace BridgeBidding
 
         private static bool Matches(string value, string identifier) =>
             string.Equals(value, identifier, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The engine's measured per-position completeness claim for one convention.  Published verbatim
+    /// by <c>GET /bidding-options</c> and projected by BridgeMind-Play's
+    /// <c>GET /bidding-capabilities</c>, so a consumer never has to hold a second copy of it.
+    /// Nothing here is declared: <see cref="Complete"/> is the result of replaying the reachable
+    /// position table through the same gate the engine bids through.
+    /// </summary>
+    public sealed class ConventionFundamentals
+    {
+        public ConventionFundamentals(
+            bool complete, string[] modelled, string[] unmodelled, string[] scopeExclusions,
+            int reachablePositionCount, string measuredBy)
+        {
+            Complete = complete;
+            Modelled = modelled;
+            Unmodelled = unmodelled;
+            ScopeExclusions = scopeExclusions;
+            ReachablePositionCount = reachablePositionCount;
+            MeasuredBy = measuredBy;
+        }
+
+        /// <summary>True only when every reachable position named a modelled position.</summary>
+        public bool Complete { get; }
+
+        /// <summary>Position names the replay actually produced, in table order.</summary>
+        public string[] Modelled { get; }
+
+        /// <summary>Rows the replay could not name.  Non-empty always forces <see cref="Complete"/> false.</summary>
+        public string[] Unmodelled { get; }
+
+        /// <summary>Positions the pair never agreed, which are scope exclusions and NOT gaps.</summary>
+        public string[] ScopeExclusions { get; }
+
+        /// <summary>Size of the reachable table the claim was measured over.</summary>
+        public int ReachablePositionCount { get; }
+
+        /// <summary>The engine member that computed the claim, so a reader can verify it rather than trust it.</summary>
+        public string MeasuredBy { get; }
     }
 
     /// <summary>
