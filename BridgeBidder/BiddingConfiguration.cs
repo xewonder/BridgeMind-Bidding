@@ -143,17 +143,34 @@ namespace BridgeBidding
              "TwoOverOneGameForce."),
         };
 
-        /// <summary>How much of an agreement this build actually bids.</summary>
+        /// <summary>
+        /// How much of an agreement this build actually bids.
+        ///
+        /// DERIVED, NOT DECLARED.  Both this and <see cref="SupportForConvention"/> are computed
+        /// from the gap list the implementing class publishes, so <c>support</c> is a function of
+        /// what the engine really does: an agreement with no reported gaps is Full, and one that
+        /// names any position it does not bid is Partial.  It used to be a constant per kind -
+        /// Partial for every convention, Full for every system except Precision - which made it a
+        /// label rather than a signal: a consumer could not distinguish a complete convention
+        /// from an incomplete one, and closing a gap would not have changed the published value.
+        /// A mutation plant proves the derivation can actually fail.
+        /// </summary>
         public static BiddingSupport SupportForSystem(string canonicalSystemId) =>
-            canonicalSystemId == PrecisionClub ? BiddingSupport.Partial : BiddingSupport.Full;
+            SupportFromReportedGaps(UnsupportedContinuationsForSystem(canonicalSystemId));
 
         /// <summary>
-        /// Both Cappelletti variants are Partial: the overcall and its advances are implemented,
-        /// and the positions named in <see cref="UnsupportedContinuationsForConvention"/> fall
-        /// through to the generic competitive ladder.
+        /// Both Cappelletti variants report Partial because <see cref="Cappelletti.ReportedGaps"/>
+        /// is non-empty: the overcall and its advances are implemented, and the positions named
+        /// there fall through to the generic competitive ladder with the gap stamped on the call.
+        /// Empty that array - i.e. actually implement them - and this reports Full by itself.
         /// </summary>
         public static BiddingSupport SupportForConvention(string canonicalConventionId) =>
-            BiddingSupport.Partial;
+            SupportFromReportedGaps(UnsupportedContinuationsForConvention(canonicalConventionId));
+
+        private static BiddingSupport SupportFromReportedGaps(string[] reportedGaps) =>
+            reportedGaps == null || reportedGaps.Length == 0
+                ? BiddingSupport.Full
+                : BiddingSupport.Partial;
 
         /// <summary>Aliases that collapse onto a canonical system identifier.</summary>
         public static string[] AliasesForSystem(string canonicalSystemId)
@@ -208,28 +225,82 @@ namespace BridgeBidding
         /// <summary>
         /// The positions a partially supported CONVENTION does not bid.  Same rule as
         /// <see cref="UnsupportedContinuationsForSystem"/>: a legal call is still produced, but
-        /// it is not part of the convention.
+        /// it is not part of the convention - and it now says so, because the engine stamps the
+        /// gap name onto the call (see <c>Cappelletti.GapNameOf</c>).
         /// </summary>
         public static string[] UnsupportedContinuationsForConvention(string canonicalConventionId)
         {
             if (canonicalConventionId == Cappelletti || canonicalConventionId == ModifiedCappelletti)
-                return CappellettiGaps;
+            {
+                // The engine's OWN list, not a hand-kept copy of it.  Cappelletti.ReportedGaps is
+                // the set of names the fall-through can actually attach to a call, so this
+                // descriptor cannot advertise a gap the engine never reports, or hide one it
+                // does.  Shared by both variants because they differ only in which denomination
+                // carries which hand type; the trigger scope and the unsupported positions are
+                // the same for both.
+                return global::BridgeBidding.Cappelletti.ReportedGaps.ToArray();
+            }
             return Array.Empty<string>();
         }
 
-        // Shared by both variants because they differ only in which denomination carries which
-        // hand type; the trigger position and the unsupported positions are the same for both.
-        private static readonly string[] CappellettiGaps =
+        /// <summary>
+        /// The trigger scope of a convention, as the engine states it: the conditions that make a
+        /// call part of the agreement, the auctions that trigger it, and the auctions that do
+        /// NOT.  Published so that scope is DEFINED rather than inferred from the absence of a
+        /// rule - in particular so that a consumer cannot assume Cappelletti reaches a 1NT
+        /// overcall, a 2NT opening or a strong-club opening, none of which this build supports.
+        /// Returns null for an identifier that has no scope to publish.
+        /// </summary>
+        public static ConventionTriggerScope TriggerScopeForConvention(string canonicalConventionId)
         {
-            "a passed hand: the trigger requires the seat's first non-pass call, so a hand that opened with Pass falls through to the natural overcall ladder",
-            "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger",
-            "any opponent interference over our Cappelletti bid other than a Pass",
-            "Lebensohl-style distinctions, a 3-level ask after the both-majors bid, slam exploration after a Cappelletti overcall, and a run-out by a strong advancer",
-            "Cappelletti over a 1NT opening that has been doubled or redoubled",
-        };
+            if (canonicalConventionId != Cappelletti && canonicalConventionId != ModifiedCappelletti)
+            {
+                return null;
+            }
+            return new ConventionTriggerScope(
+                global::BridgeBidding.Cappelletti.TriggerConditions.ToArray(),
+                global::BridgeBidding.Cappelletti.TriggersOn.ToArray(),
+                global::BridgeBidding.Cappelletti.DoesNotTriggerOn.ToArray(),
+                evaluatedBy: "BridgeBidding.Cappelletti.EvaluateTrigger",
+                reportedBy: "BridgeBidding.Cappelletti.OutsideTriggerGap / GapNameOf");
+        }
 
         private static bool Matches(string value, string identifier) =>
             string.Equals(value, identifier, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Which auctions a convention is the agreement for, and which it is not.  The engine is the
+    /// source of every string here - see <see cref="BiddingIdentifiers.TriggerScopeForConvention"/> -
+    /// so a consumer reading this cannot be told a scope the gate does not enforce.
+    /// </summary>
+    public sealed class ConventionTriggerScope
+    {
+        public ConventionTriggerScope(
+            string[] conditions, string[] triggersOn, string[] doesNotTriggerOn,
+            string evaluatedBy, string reportedBy)
+        {
+            Conditions = conditions;
+            TriggersOn = triggersOn;
+            DoesNotTriggerOn = doesNotTriggerOn;
+            EvaluatedBy = evaluatedBy;
+            ReportedBy = reportedBy;
+        }
+
+        /// <summary>The gate's conditions, in the order the gate evaluates them.</summary>
+        public string[] Conditions { get; }
+
+        /// <summary>Auctions that DO trigger the convention.</summary>
+        public string[] TriggersOn { get; }
+
+        /// <summary>Auctions that DO NOT.  Explicit, so scope is never left ambiguous.</summary>
+        public string[] DoesNotTriggerOn { get; }
+
+        /// <summary>The engine method that decides applicability for one position.</summary>
+        public string EvaluatedBy { get; }
+
+        /// <summary>The engine methods that report a position as outside the agreement.</summary>
+        public string ReportedBy { get; }
     }
 
     /// <summary>

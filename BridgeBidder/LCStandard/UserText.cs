@@ -24,6 +24,11 @@ namespace BridgeBidding
         public static string CappellettiRelay = "relay ask for partner's suit";
         public static string CappellettiMinorAsk = "ask for partner's minor";
         public static string CappellettiMajorInvite = "game invitation, partner chooses the major";
+        // Marks a call the engine produced WITHOUT a Cappelletti agreement behind it, so the
+        // position is reported as outside the convention instead of being described as part of
+        // it.  Same device as PrecisionUnsupported below: the engine must always return a legal
+        // call, but a caller that asks can always tell which of the two it got.
+        public static string CappellettiUnsupported = "Unsupported Cappelletti position";
         public static string Gerber = "Gerber";
         public static string JacobyTransfer = "Jacoby Transfer";
         public static string Jacoby2NT = "Jacoby 2NT";

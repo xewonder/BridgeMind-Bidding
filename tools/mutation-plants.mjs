@@ -49,11 +49,11 @@ const PLANTS = [
   },
   {
     name: 'Cappelletti gate ignores the configured convention flag',
-    guards: 'Gate_DoesNotFireWhenTheConventionIsOff',
+    guards: 'Gate_DoesNotFireWhenTheConventionIsOff and PassedHand_NoCaveatWhenTheConventionIsNotSelected',
     file: 'BridgeBidder/Conventions/Cappelletti.cs',
-    find: 'if (!conventions.PlaysCappellettiFamily) return false;',
-    repl: 'if (false) return false;',
-    filter: 'FullyQualifiedName~Gate_DoesNotFireWhenTheConventionIsOff',
+    find: 'if (!ps.PairState.Conventions.PlaysCappellettiFamily)\n            {\n                return TriggerEvaluation.Outside("the partnership has not configured a Cappelletti variant");\n            }',
+    repl: 'if (false)\n            {\n                return TriggerEvaluation.Outside("the partnership has not configured a Cappelletti variant");\n            }',
+    filter: 'FullyQualifiedName~Gate_DoesNotFireWhenTheConventionIsOff|FullyQualifiedName~PassedHand_NoCaveatWhenTheConventionIsNotSelected',
   },
   {
     name: 'Cappelletti registered AFTER the natural overcall ladder',
@@ -80,12 +80,12 @@ const PLANTS = [
     filter: 'FullyQualifiedName~ModifiedVariant_RelayIsPassedWithHearts|FullyQualifiedName~Document_EncodesTheModifiedRelayPassAsShowingHearts',
   },
   {
-    name: 'RoleRound guard removed from the Cappelletti gate (passed hand)',
-    guards: 'Gate_DoesNotFireForAPassedHand',
+    name: 'the first-non-pass-call condition is removed from the Cappelletti gate',
+    guards: 'Gate_DoesNotFireForAPassedHand and the PassedHand_* scope arms',
     file: 'BridgeBidder/Conventions/Cappelletti.cs',
-    find: 'if (ps.Role != PositionRole.Overcaller || ps.RoleRound != 1) return false;',
-    repl: 'if (ps.Role != PositionRole.Overcaller && false) return false;',
-    filter: 'FullyQualifiedName~Gate_DoesNotFireForAPassedHand',
+    find: '            if (ps.RoleRound != 1)\n            {\n                return TriggerEvaluation.NearMiss(GapPassedHand);\n            }\n',
+    repl: '',
+    filter: 'FullyQualifiedName~Gate_DoesNotFireForAPassedHand|FullyQualifiedName~PassedHand_',
   },
   {
     name: 'bid-suit registration floor lowered 2 -> 0 (artificial reads as natural)',
@@ -172,11 +172,14 @@ const PLANTS = [
   // the engine refuses (a promise it cannot keep) and hiding a gap the engine really has.
   {
     name: 'Precision Club advertised as fully supported',
-    guards: 'PrecisionIsAdvertisedAsPartialWithItsGapsNamed',
+    guards: 'PrecisionIsAdvertisedAsPartialWithItsGapsNamed and Capability_SupportIsAFunctionOfTheReportedGaps',
     file: 'BridgeBidder/BiddingConfiguration.cs',
-    find: 'canonicalSystemId == PrecisionClub ? BiddingSupport.Partial : BiddingSupport.Full;',
-    repl: 'canonicalSystemId == PrecisionClub ? BiddingSupport.Full : BiddingSupport.Full;',
-    filter: 'FullyQualifiedName~PrecisionIsAdvertisedAsPartialWithItsGapsNamed',
+    // `support` is DERIVED from the gap list the engine reports, so this plant breaks the
+    // derivation rather than a hard-coded value: with it, an agreement that names eleven
+    // positions it does not bid is still published as complete.
+    find: '            reportedGaps == null || reportedGaps.Length == 0\n                ? BiddingSupport.Full\n                : BiddingSupport.Partial;',
+    repl: '            reportedGaps == null\n                ? BiddingSupport.Full\n                : BiddingSupport.Full;',
+    filter: 'FullyQualifiedName~PrecisionIsAdvertisedAsPartialWithItsGapsNamed|FullyQualifiedName~Capability_SupportIsAFunctionOfTheReportedGaps',
   },
   {
     name: 'descriptor publishes a system alias the engine rejects',

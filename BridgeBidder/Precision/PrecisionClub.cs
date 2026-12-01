@@ -86,6 +86,19 @@ namespace BridgeBidding
 
         public PositionCalls GetPositionCalls(PositionState ps)
         {
+            var calls = Route(ps);
+            // A Precision pair that has ALSO agreed Cappelletti gets the same honesty as a
+            // standard pair: a Cappelletti-shaped auction outside the convention's trigger scope
+            // is stamped with the Cappelletti gap as well as the Precision one.  Without this a
+            // Precision+Cappelletti partnership defending a passed-hand or redoubled 1NT position
+            // would be told only that Precision does not define it, and would have no way to see
+            // that the convention it configured is not in force there either.
+            Cappelletti.MarkOutsideTriggerScope(calls, ps);
+            return calls;
+        }
+
+        private static PositionCalls Route(PositionState ps)
+        {
             // Defence to an opponent's opening is shared with the standard system.
             if (ps.Role == PositionRole.Overcaller && ps.RoleRound == 1)
             {

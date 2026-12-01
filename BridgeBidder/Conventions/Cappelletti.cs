@@ -54,21 +54,160 @@ namespace BridgeBidding
     /// After the PENALTY DOUBLE:
     ///   Pass defends.  2C/2D/2H/2S is a weak run-out: 0-4 HCP and 5+ in the suit bid.
     ///
-    /// ══ EXPLICITLY NOT SUPPORTED ══════════════════════════════════════════════
-    /// - A passed hand.  The trigger requires RoleRound 1, which the engine only reports for
-    ///   a seat that has not yet called, so a hand that opened with Pass falls through to the
-    ///   natural overcall ladder.  Standard Cappelletti is normally off for a passed hand too.
-    /// - Cappelletti over an opponent's 1NT OVERCALL or over a 2NT/strong-club opening.  Only
-    ///   a 1NT opening bid is a trigger.
-    /// - Any opponent interference over our Cappelletti bid other than a pass: the advances
-    ///   above are only offered when the intervening call was a Pass.  With an intervening bid
-    ///   the position falls through to the generic competitive ladder.
-    /// - Lebensohl-style distinctions, a 3-level "ask" after the both-majors bid, slam
-    ///   exploration after a Cappelletti overcall, and a run-out by a strong advancer.
-    /// - Bidding Cappelletti over a 1NT opening that has been doubled or redoubled.
+    /// ══ TRIGGER SCOPE, AND WHAT IS NOT SUPPORTED ══════════════════════════════════════════════
+    /// The trigger scope is stated EXACTLY below, and <see cref="EvaluateTrigger"/> is the
+    /// single authority on it: this prose and the published <see cref="TriggerConditions"/> /
+    /// <see cref="TriggersOn"/> / <see cref="DoesNotTriggerOn"/> arrays are projections of the
+    /// same gate, so the three can never disagree about what the convention covers.
+    ///
+    /// Cappelletti IS the agreement for a call when ALL of the following hold:
+    ///   (1) the partnership has configured Cappelletti or Modified Cappelletti;
+    ///   (2) this seat's engine role is Overcaller - i.e. an OPPONENT made the opening bid;
+    ///   (3) the opening bid of the auction is 1NT (a BID, at the ONE level, in NOTRUMP);
+    ///   (4) 1NT is still the contract, and it is still the OPPONENTS' contract;
+    ///   (5) the contract is undoubled (Risk == Undoubled);
+    ///   (6) this seat has not yet made a non-pass call.
+    /// Condition (6) admits the direct seat AND the balancing seat, and excludes a passed hand,
+    /// because a seat that opened with Pass is already on its second round when it acts.
+    ///
+    /// Cappelletti is NOT the agreement - and the engine says so on the call it returns - for:
+    ///   - a PASSED HAND.  Reachable: "Pass 1NT Pass Pass" puts a passed hand in the balancing
+    ///     seat over an opponent's 1NT.  Playing Cappelletti there is a SEPARATE partnership
+    ///     agreement (the pass has already limited the hand, and pairs differ on whether the
+    ///     meanings stay on).  The registry exposes one checkbox per variant and no passed-hand
+    ///     toggle, so enabling it here would silently redefine 2C/2D for pairs that never agreed
+    ///     it.  The position is reported by name instead of quietly answered naturally.
+    ///   - a 1NT opening that has been DOUBLED or REDOUBLED.  Only our side can double the
+    ///     opponents' 1NT (Contract.CallError forbids doubling your own contract), and once it
+    ///     has, that double IS the Cappelletti penalty call or a balancing penalty double.  The
+    ///     reachable positions are therefore continuations: "1NT X XX" (advancer over the
+    ///     redouble) and "1NT X Pass Pass XX" (the overcaller's second turn).  Both are named.
+    ///   - any OPPONENT INTERFERENCE over one of our Cappelletti calls other than a Pass.  The
+    ///     descriptive rungs below assume a pass in between.  Both sides of the partnership are
+    ///     covered: the advancer's call over their bid or double, and the overcaller's rebid
+    ///     over their interference with partner's relay or ask.
+    ///   - a 1NT OVERCALL, a 2NT opening, a strong-club (1C) opening, or ANY opening other than
+    ///     1NT.  Outside the trigger scope by condition (3), and deliberately NOT reported as a
+    ///     near-miss: nobody expects a 1NT defence over a 1H opening, so annotating every suit
+    ///     overcall with a Cappelletti caveat would be noise that hides the real ones.
+    ///   - Lebensohl-style distinctions, a 3-level "ask" after the both-majors bid, slam
+    ///     exploration after a Cappelletti overcall, and a run-out by a strong advancer.  These
+    ///     are unimplemented CONTINUATIONS rather than scope questions; they stay named in
+    ///     <see cref="ReportedGaps"/> and are never claimed by an annotation.
+    ///
+    /// In every one of those positions the engine still returns a legal call - it must never
+    /// refuse to bid - but the call carries a Convention annotation naming the gap, readable
+    /// through <see cref="GapNameOf"/>.  Nothing outside the scope above is ever presented as
+    /// part of the agreement, and no natural-looking call is emitted without that caveat.
     /// </summary>
     public class Cappelletti : Bidder
     {
+        // ── The names of this convention's gaps ────────────────────────────────
+        // Constants, not literals, and the SAME objects the registry publishes through
+        // BiddingIdentifiers.UnsupportedContinuationsForConvention.  A gap the engine reports
+        // but the descriptor does not name - or the reverse - is exactly the drift the published
+        // list exists to prevent, so both sides read one definition.  Mirrors the pattern in
+        // PrecisionClub.ReportedGaps.
+        public const string GapPassedHand =
+            "a passed hand: the trigger requires the seat's first non-pass call, so a hand that opened with Pass falls through to the natural overcall ladder";
+        public const string GapNonOneNotrumpOpening =
+            "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger";
+        public const string GapInterference =
+            "any opponent interference over our Cappelletti bid other than a Pass";
+        public const string GapAdvancedContinuations =
+            "Lebensohl-style distinctions, a 3-level ask after the both-majors bid, slam exploration after a Cappelletti overcall, and a run-out by a strong advancer";
+        public const string GapDoubledOrRedoubledOneNotrump =
+            "Cappelletti over a 1NT opening that has been doubled or redoubled";
+
+        /// <summary>
+        /// Every gap name this convention can report, in one place, so a test can require the
+        /// published list to cover all of them and nothing else.  The registry reads THIS array
+        /// instead of keeping a copy, which is what makes the published <c>support</c> value a
+        /// function of what the engine implements rather than a constant.
+        /// </summary>
+        public static readonly string[] ReportedGaps =
+        {
+            GapPassedHand,
+            GapNonOneNotrumpOpening,
+            GapInterference,
+            GapAdvancedContinuations,
+            GapDoubledOrRedoubledOneNotrump,
+        };
+
+        /// <summary>
+        /// The gaps the engine can STAMP ON A CALL, i.e. exactly the set <see cref="GapNameOf"/>
+        /// can return.  Each one is produced by a real, reachable position and pinned by a test
+        /// in TestBridgeBidder/CappellettiScopeTests.cs, so this cannot advertise a stamp the
+        /// engine never applies.
+        /// </summary>
+        public static readonly string[] StampedGaps =
+        {
+            GapPassedHand,
+            GapInterference,
+            GapDoubledOrRedoubledOneNotrump,
+        };
+
+        /// <summary>
+        /// The gaps that are TRIGGER-SCOPE statements.  They are reported by
+        /// <see cref="EvaluateTrigger"/> as the reason a position is outside the agreement, and
+        /// deliberately NOT stamped on the call: annotating every suit overcall with a
+        /// Cappelletti caveat would be noise that hides the caveats that matter.
+        /// </summary>
+        public static readonly string[] ScopeGaps =
+        {
+            GapNonOneNotrumpOpening,
+        };
+
+        /// <summary>
+        /// The gaps that name an unimplemented CONTINUATION of an otherwise applicable
+        /// agreement.  Published so a consumer never describes them as part of the treatment,
+        /// and never claimed by an annotation because the engine does not bid them at all.
+        /// </summary>
+        public static readonly string[] ContinuationGaps =
+        {
+            GapAdvancedContinuations,
+        };
+
+        /// <summary>
+        /// The trigger scope as data, for the registry and the definitions export.  A projection
+        /// of the SAME conditions <see cref="EvaluateTrigger"/> evaluates, in the order it
+        /// evaluates them, so a reader of the published scope is reading the gate and not a
+        /// free-standing description of it.
+        /// </summary>
+        public static readonly string[] TriggerConditions =
+        {
+            "ps.PairState.Conventions.PlaysCappellettiFamily - the partnership configured Cappelletti or ModifiedCappelletti",
+            "ps.Role == PositionRole.Overcaller - an opponent made the opening bid",
+            "ps.BiddingState.OpeningBid equals 1NT - the OPENING BID of the auction, not an overcall",
+            "ps.IsOpponentsContract - 1NT belongs to the opponents",
+            "ps.BiddingState.Contract.Bid equals 1NT - 1NT is still the contract",
+            "ps.BiddingState.Contract.Risk == Risk.Undoubled - the 1NT has not been doubled or redoubled",
+            "the seat has made no non-pass call yet - its first non-pass call, direct or balancing seat",
+        };
+
+        /// <summary>Auctions that DO trigger the convention.</summary>
+        public static readonly string[] TriggersOn =
+        {
+            "an opponent's 1NT OPENING bid, in the direct seat (e.g. 1NT)",
+            "an opponent's 1NT OPENING bid, in the balancing seat by an unpassed hand (e.g. 1NT Pass Pass)",
+        };
+
+        /// <summary>
+        /// Auctions that DO NOT trigger it.  Published so a consumer cannot have to infer scope
+        /// from the absence of a rule: this is where "only a 1NT opening is a trigger" is stated
+        /// rather than left ambiguous.
+        /// </summary>
+        public static readonly string[] DoesNotTriggerOn =
+        {
+            "an opponent's 1NT OVERCALL - only an opening 1NT is a trigger",
+            "a 2NT opening, a strong-club (1C) opening, or any opening other than 1NT",
+            "a 1NT opening that has been doubled or redoubled",
+            "a passed hand, including a passed hand in the balancing seat",
+            "the overcaller's second or later call",
+            "any auction in which 1NT is no longer the contract, or is our own contract",
+            "any seat other than the overcaller's - partner's calls are the ADVANCE structure, not the trigger",
+        };
+
         // The artificial 2-level overcalls have no upper strength limit.  A cap here would be
         // a regression, not a refinement: capping at 15 left a 15-HCP hand with a six-card
         // suit no call at all (the penalty double requires a balanced hand, and once
@@ -101,36 +240,204 @@ namespace BridgeBidding
         internal static readonly (int Min, int Max) PairGameRange = (25, 40);
 
         /// <summary>
+        /// The result of running the trigger gate on one position.
+        ///
+        /// <see cref="Applies"/> is the answer <see cref="Cappelletti.AppliesAt"/> returns.
+        /// <see cref="Reason"/> always says why, in words a caller can show a user.
+        /// <see cref="Gap"/> is non-null ONLY for a NEAR MISS: the auction is Cappelletti-shaped
+        /// (the opponents opened 1NT and it is still their contract) but a scope condition
+        /// excludes this seat, so the call the engine returns must be annotated as outside the
+        /// agreement.  It stays null when the convention fires and when the auction was never a
+        /// Cappelletti shape, because a Cappelletti caveat on a 1H overcall is noise that would
+        /// hide the caveats that matter.
+        /// </summary>
+        public sealed class TriggerEvaluation
+        {
+            private TriggerEvaluation(bool applies, string reason, string gap)
+            {
+                Applies = applies;
+                Reason = reason;
+                Gap = gap;
+            }
+
+            /// <summary>True when the call this position produces IS a Cappelletti agreement.</summary>
+            public bool Applies { get; }
+
+            /// <summary>Why.  Never null: an applicable position reports that it applies.</summary>
+            public string Reason { get; }
+
+            /// <summary>The named published gap, or null when this position is not a near miss.</summary>
+            public string Gap { get; }
+
+            /// <summary>True when <see cref="Gap"/> names one of <see cref="ReportedGaps"/>.</summary>
+            public bool IsNearMiss => Gap != null;
+
+            internal static TriggerEvaluation Fire() =>
+                new TriggerEvaluation(true, "inside the Cappelletti trigger scope", null);
+
+            internal static TriggerEvaluation Outside(string reason) =>
+                new TriggerEvaluation(false, reason, null);
+
+            internal static TriggerEvaluation NearMiss(string gap) =>
+                new TriggerEvaluation(false, gap, gap);
+        }
+
+        /// <summary>
+        /// Runs the trigger gate and reports WHICH condition decided it.  This is the single
+        /// authority on the convention's scope: <see cref="AppliesAt"/>,
+        /// <see cref="OutsideTriggerGap"/> and the published <see cref="TriggerConditions"/>
+        /// array are all projections of it, so scope cannot be described in one place and
+        /// enforced in another.
+        /// </summary>
+        public static TriggerEvaluation EvaluateTrigger(PositionState ps)
+        {
+            if (!ps.PairState.Conventions.PlaysCappellettiFamily)
+            {
+                return TriggerEvaluation.Outside("the partnership has not configured a Cappelletti variant");
+            }
+
+            // An opponent must have made the opening bid, or there is nothing to defend.
+            if (ps.Role != PositionRole.Overcaller)
+            {
+                return TriggerEvaluation.Outside("this seat is not the overcaller");
+            }
+
+            // The opponents must have OPENED 1NT.  A 1NT OVERCALL, a 2NT opening and a
+            // strong-club opening are all out of scope, and this is the condition that excludes
+            // them - stated once, in code, and published as trigger scope rather than left for a
+            // consumer to infer from the absence of a rule.
+            var opening = ps.BiddingState.OpeningBid;
+            if (opening == null || !opening.Equals(Bid._1NT))
+            {
+                return TriggerEvaluation.Outside(GapNonOneNotrumpOpening);
+            }
+            if (!ps.IsOpponentsContract)
+            {
+                return TriggerEvaluation.Outside("1NT is our own side's contract");
+            }
+
+            // 1NT must still be the contract: once they have run or raised, the 2-level
+            // structure no longer describes the auction.
+            var current = ps.BiddingState.Contract.Bid;
+            if (current == null || !current.Equals(Bid._1NT))
+            {
+                return TriggerEvaluation.Outside("1NT is no longer the contract");
+            }
+
+            // ── From here the auction IS Cappelletti-shaped, so every remaining failure is a
+            //    NEAR MISS and is reported against one of the published gap names. ──
+
+            // A double or redouble of THEIR 1NT changes the meaning of every later call.  Read
+            // from the contract's Risk, which is the engine's own record of the double, rather
+            // than from a neighbour's last call: only our side may double the opponents'
+            // contract (Contract.CallError refuses the alternative), so the previous
+            // RightHandOpponent.Doubled test was unreachable at this point in the gate and
+            // guarded nothing.  Risk is the condition a test can actually falsify.
+            if (ps.BiddingState.Contract.Risk != Risk.Undoubled)
+            {
+                return TriggerEvaluation.NearMiss(GapDoubledOrRedoubledOneNotrump);
+            }
+
+            // Our FIRST non-pass call.  RoleRound is 1 only for a seat that has not called at
+            // all, which is what admits the balancing seat and excludes a passed hand (already
+            // on round 2 by the time it acts).
+            //
+            // Arriving here with 1NT still the contract and still undoubled PROVES this seat is a
+            // passed hand, so there is no second branch to choose between and no dead outcome for
+            // a test to miss: any bid it had made would have replaced the contract (checked
+            // above) and any double would have set Risk (checked above), leaving Pass as the only
+            // possible prior call.  That is why this returns the gap directly instead of testing
+            // IsPassedHand - a test on a value the gate has already proved would be decoration.
+            if (ps.RoleRound != 1)
+            {
+                return TriggerEvaluation.NearMiss(GapPassedHand);
+            }
+
+            return TriggerEvaluation.Fire();
+        }
+
+        /// <summary>
         /// True when this seat is in the Cappelletti trigger position for the variant its
         /// partnership has configured.  Kept public so a caller (or a test) can ask why the
-        /// convention did or did not fire without re-deriving the auction state.
+        /// convention did or did not fire - and it now literally cannot re-derive the answer,
+        /// because the derivation lives in <see cref="EvaluateTrigger"/> alone.
         /// </summary>
-        public static bool AppliesAt(PositionState ps)
+        public static bool AppliesAt(PositionState ps) => EvaluateTrigger(ps).Applies;
+
+        /// <summary>
+        /// The published gap this position falls into when the auction is Cappelletti-shaped but
+        /// the convention does not cover this seat, otherwise null.  Drives the annotation a
+        /// caller reads back through <see cref="GapNameOf"/>, so "the convention was selected but
+        /// this auction is outside it" is a fact the engine states rather than something a
+        /// consumer has to deduce from the bid text.
+        /// </summary>
+        public static string OutsideTriggerGap(PositionState ps) => EvaluateTrigger(ps).Gap;
+
+        /// <summary>
+        /// Stamps every call in <paramref name="calls"/> with the named gap when this position is
+        /// a near miss.  Called by the system dispatcher, because a passed hand or a doubled 1NT
+        /// never reaches <see cref="InitiateConvention"/> at all - without this the engine would
+        /// emit a natural-looking overcall to a partnership that had just been told Cappelletti
+        /// was in force.  A no-op everywhere else, so it is safe to call unconditionally.
+        /// </summary>
+        internal static void MarkOutsideTriggerScope(PositionCalls calls, PositionState ps)
         {
-            var conventions = ps.PairState.Conventions;
-            if (!conventions.PlaysCappellettiFamily) return false;
+            var gap = OutsideTriggerGap(ps);
+            if (gap == null) return;
+            var text = $"{UserText.CappellettiUnsupported}: {gap}";
+            foreach (var details in calls.Values.ToList())
+            {
+                details.Annotations.Add(Convention(text));
+            }
+        }
 
-            // Our first non-pass call, as the overcaller.  RoleRound 1 is only reported for a
-            // seat that has not yet called, so this single condition is what excludes a passed
-            // hand - and it is also what stops the convention firing on an overcaller's SECOND
-            // call.  A second, redundant IsPassedHand test used to sit here; planted defects
-            // proved it was never the binding constraint, since removing it alone changed no
-            // observed call while RoleRound still excluded the hand.  It was deleted rather
-            // than kept, so this gate has exactly one condition that a test can falsify.
-            if (ps.Role != PositionRole.Overcaller || ps.RoleRound != 1) return false;
+        /// <summary>
+        /// The fallback used for every Cappelletti position the convention does not implement:
+        /// the generic competitive ladder, with the NAME of the gap stamped on every call it
+        /// produces.  Mirrors <c>StrongClub.UnsupportedContinuation</c>.  A gap still returns a
+        /// legal call - the engine must never refuse to bid - but it no longer returns one that
+        /// silently looks like an agreement.
+        /// </summary>
+        internal static PositionCalls UnsupportedContinuation(PositionState ps, string gapName)
+        {
+            var calls = new PositionCalls(ps);
+            var features = Compete.CompBids(ps).ToList();
+            features.Add(Convention($"{UserText.CappellettiUnsupported}: {gapName}"));
+            calls.AddRules(features);
+            return calls;
+        }
 
-            // The opponents must have OPENED 1NT, and 1NT must still be the contract: once
-            // they have run or raised, the 2-level structure no longer describes the auction.
-            var opening = ps.BiddingState.OpeningBid;
-            if (opening == null || !opening.Equals(Bid._1NT)) return false;
-            if (!ps.IsOpponentsContract) return false;
-            var current = ps.BiddingState.Contract.Bid;
-            if (current == null || !current.Equals(Bid._1NT)) return false;
+        /// <summary>
+        /// The named gap a suggested call falls into, or <c>null</c> when the call IS a
+        /// Cappelletti agreement (or no Cappelletti variant is configured).  Read from the
+        /// annotation that <see cref="UnsupportedContinuation"/> and
+        /// <see cref="MarkOutsideTriggerScope"/> attach, so it cannot drift from the decision
+        /// that produced the call - there is no second table of positions here.
+        /// </summary>
+        public static string GapNameOf(CallDetails details)
+        {
+            if (details == null) return null;
+            foreach (var annotation in details.Annotations)
+            {
+                if (annotation.Type != CallAnnotation.AnnotationType.Convention) continue;
+                if (!annotation.Text.StartsWith(UserText.CappellettiUnsupported, StringComparison.Ordinal)) continue;
+                return annotation.Text.Substring(UserText.CappellettiUnsupported.Length).TrimStart(':', ' ');
+            }
+            return null;
+        }
 
-            // A double or redouble of their 1NT changes the meaning of every later call.
-            if (ps.RightHandOpponent.Doubled) return false;
-
-            return true;
+        /// <summary>
+        /// Which published gap a contested position falls into.  A doubled or redoubled 1NT gets
+        /// its own name because it is a different situation from an opponent's call over our
+        /// artificial bid: there the 1NT itself has been doubled, so the penalty meaning the
+        /// partnership agreed is already in play.  Anything else contested is plain interference.
+        /// </summary>
+        private static string GapForContestedPosition(PositionState ps)
+        {
+            var contract = ps.BiddingState.Contract;
+            var oneNotrumpItselfDoubled =
+                contract.Bid != null && contract.Bid.Equals(Bid._1NT) && contract.Risk != Risk.Undoubled;
+            return oneNotrumpItselfDoubled ? GapDoubledOrRedoubledOneNotrump : GapInterference;
         }
 
         /// <summary>
@@ -216,10 +523,12 @@ namespace BridgeBidding
             ps.PairState.Conventions.ModifiedCappelletti ? Bid._2C : Bid._2D;
 
         /// <summary>
-        /// True when the advancer's calls are being offered uncontested.  Interference over
-        /// our Cappelletti bid is an explicit gap: the descriptive rungs below assume a pass
-        /// in between, and guessing a meaning over a real bid would publish a promise the
-        /// partnership has not agreed.
+        /// True when the position is being offered uncontested, i.e. the call immediately before
+        /// this seat was a pass.  Anything else - a bid, a double or a redouble by an opponent -
+        /// is interference, and every Cappelletti structure here routes that position to
+        /// <see cref="UnsupportedContinuation"/> with a NAMED gap instead of quietly answering
+        /// it: the descriptive rungs assume a pass in between, and guessing a meaning over a real
+        /// call would publish a promise the partnership has not agreed.
         /// </summary>
         private static bool Uncontested(PositionState ps) =>
             ps.RightHandOpponent.LastCall == null || ps.RightHandOpponent.LastCall.Equals(Call.Pass);
@@ -229,7 +538,7 @@ namespace BridgeBidding
         private static PositionCalls AdvanceOneSuited(PositionState ps)
         {
             var choices = new PositionCalls(ps);
-            if (!Uncontested(ps)) return FallThroughToCompetition(choices, ps);
+            if (!Uncontested(ps)) return UnsupportedContinuation(ps, GapForContestedPosition(ps));
 
             var ask = RelayAsk(ps);
             var oneSuited = OneSuitedBid(ps);
@@ -268,7 +577,7 @@ namespace BridgeBidding
         private static PositionCalls AdvanceBothMajors(PositionState ps)
         {
             var choices = new PositionCalls(ps);
-            if (!Uncontested(ps)) return FallThroughToCompetition(choices, ps);
+            if (!Uncontested(ps)) return UnsupportedContinuation(ps, GapForContestedPosition(ps));
 
             var majors = BothMajorsBid(ps);
             // The denomination partner's bid actually names: diamonds under the standard
@@ -312,7 +621,7 @@ namespace BridgeBidding
         private static PositionCalls AdvanceMajorMinor(PositionState ps, Suit major)
         {
             var choices = new PositionCalls(ps);
-            if (!Uncontested(ps)) return FallThroughToCompetition(choices, ps);
+            if (!Uncontested(ps)) return UnsupportedContinuation(ps, GapForContestedPosition(ps));
 
             var otherMajor = major == Suit.Hearts ? Suit.Spades : Suit.Hearts;
             var otherMajorBid = ps.BiddingState.Contract.NextAvailableBid(otherMajor);
@@ -352,7 +661,7 @@ namespace BridgeBidding
         private static PositionCalls AdvanceBothMinors(PositionState ps)
         {
             var choices = new PositionCalls(ps);
-            if (!Uncontested(ps)) return FallThroughToCompetition(choices, ps);
+            if (!Uncontested(ps)) return UnsupportedContinuation(ps, GapForContestedPosition(ps));
 
             var features = new List<CallFeature>
             {
@@ -378,7 +687,7 @@ namespace BridgeBidding
         private static PositionCalls AdvancePenaltyDouble(PositionState ps)
         {
             var choices = new PositionCalls(ps);
-            if (!Uncontested(ps)) return FallThroughToCompetition(choices, ps);
+            if (!Uncontested(ps)) return UnsupportedContinuation(ps, GapForContestedPosition(ps));
 
             var features = new List<CallFeature>();
 
@@ -399,26 +708,25 @@ namespace BridgeBidding
             return choices;
         }
 
-        /// <summary>
-        /// Hands the position back to the generic competitive ladder.  Used whenever the
-        /// Cappelletti advances are not on offer, so that turning the convention on can never
-        /// leave a seat with fewer calls than it had before.
-        /// </summary>
-        private static PositionCalls FallThroughToCompetition(PositionCalls choices, PositionState ps)
-        {
-            choices.AddRules(Compete.CompBids);
-            return choices;
-        }
-
         // ── Overcaller's rebids ────────────────────────────────────────────────
 
         /// <summary>
         /// Overcaller names the six-card suit in answer to the relay.  The suit is taken from
         /// the hand, not from the bid: this is the point of the convention, and it is why the
         /// published shape after the ask can be a different suit from the one partner bid.
+        ///
+        /// Interference over partner's relay is a NAMED GAP, not something answered here: the
+        /// relay is a Cappelletti call, so "any opponent interference over our Cappelletti bid"
+        /// covers it, and the published gap list has to match what the engine actually does.
+        /// Naming the suit at the three level over an opponent's bid would publish a promise
+        /// about a contested auction the partnership never agreed.  The fall-through still
+        /// returns a legal call, and the one-round force is released by the opponents' bid, so
+        /// this can never strand the seat without an answer.
         /// </summary>
         private static PositionCalls NameOneSuitedSuit(PositionState ps)
         {
+            if (!Uncontested(ps)) return UnsupportedContinuation(ps, GapForContestedPosition(ps));
+
             var choices = new PositionCalls(ps);
             var features = new List<CallFeature>();
 
@@ -485,9 +793,14 @@ namespace BridgeBidding
         /// so this position is always exactly 5-5 and there is no "longer major" to prefer.
         /// Adding a spades rung here would be dead code that looks like a choice; the cheaper
         /// of two equal-length majors is the documented answer.
+        ///
+        /// Interference over the invitation is the same named gap as interference over the
+        /// relay: the invitation is a Cappelletti call, so the published gap covers it.
         /// </summary>
         private static PositionCalls ChooseMajorAfterInvite(PositionState ps)
         {
+            if (!Uncontested(ps)) return UnsupportedContinuation(ps, GapForContestedPosition(ps));
+
             var choices = new PositionCalls(ps);
             var features = new List<CallFeature>
             {
@@ -503,10 +816,13 @@ namespace BridgeBidding
 
         /// <summary>
         /// Overcaller names the minor after the 2NT ask over a major-and-minor bid.  Better
-        /// minor when both are five cards.
+        /// minor when both are five cards.  Interference over the ask is the same named gap as
+        /// everywhere else in the family.
         /// </summary>
         private static PositionCalls NameMinorAfterAsk(PositionState ps)
         {
+            if (!Uncontested(ps)) return UnsupportedContinuation(ps, GapForContestedPosition(ps));
+
             var choices = new PositionCalls(ps);
             var features = new List<CallFeature>
             {

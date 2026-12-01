@@ -6,20 +6,30 @@
 
         public PositionCalls GetPositionCalls(PositionState ps)
         {
+            PositionCalls calls;
             if (ps.Role == PositionRole.Opener && ps.RoleRound == 1)
             {
-                return Open.GetPositionCalls(ps);
+                calls = Open.GetPositionCalls(ps);
             }
             else if (ps.Role == PositionRole.Overcaller && ps.RoleRound == 1)
             {
-                return Overcall.GetPositionCalls(ps);
+                calls = Overcall.GetPositionCalls(ps);
             }
             else
             {
-                var calls = new PositionCalls(ps);
+                calls = new PositionCalls(ps);
                 calls.AddRules(Compete.CompBids);
-                return calls;
             }
+
+            // Cappelletti honesty.  A partnership that configured the convention gets a natural
+            // call here whenever the auction is Cappelletti-shaped but outside its trigger scope
+            // - a passed hand in the balancing seat, or a 1NT the opponents have redoubled - and
+            // those positions never reach Cappelletti.InitiateConvention at all.  Without this
+            // stamp the engine would hand back a natural-looking overcall to a pair that had just
+            // been told the convention was in force.  It is a no-op in every other position,
+            // including every position where the convention did fire.
+            Cappelletti.MarkOutsideTriggerScope(calls, ps);
+            return calls;
         }
 
 

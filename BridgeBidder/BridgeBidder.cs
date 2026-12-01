@@ -40,6 +40,23 @@ namespace BridgeBidding
 		/// <exception cref="AuctionException"></exception>
 		public static string SuggestBid(string deal, string vulnerable, string auction, string bidSystemNS = "TwoOverOneGameForce", string bidSystemEW = "TwoOverOneGameForce", string conventionsNS = null, string conventionsEW = null)
 		{
+			return SuggestCallDetails(deal, vulnerable, auction, bidSystemNS, bidSystemEW, conventionsNS, conventionsEW)
+				.Call.ToString();
+		}
+
+		/// <summary>
+		/// The same suggestion as <see cref="SuggestBid"/>, but returning the engine's own
+		/// <see cref="CallDetails"/> for the call it chose instead of only the call text.  This is
+		/// what makes capability reporting possible without a second copy of the bidding logic:
+		/// the annotations, the forcing flags and the position that produced the call all travel
+		/// with it, so a caller can say whether the call is part of a selected convention or a
+		/// named gap rather than guessing from the bid string.
+		///
+		/// <see cref="SuggestBid"/> is now a one-line projection of this method, so the two can
+		/// never disagree about which call is suggested.
+		/// </summary>
+		public static CallDetails SuggestCallDetails(string deal, string vulnerable, string auction, string bidSystemNS = "TwoOverOneGameForce", string bidSystemEW = "TwoOverOneGameForce", string conventionsNS = null, string conventionsEW = null)
+		{
 			// Validated against the registry and then actually plumbed into the Game, so the
 			// configured system and conventions drive the rules.  Previously these two strings
 			// were compared against a single hard-coded name and then discarded - the game was
@@ -59,8 +76,7 @@ namespace BridgeBidding
 			game.ConventionsNS = conventionsNs.ToSpecificationString();
 			game.ConventionsEW = conventionsEw.ToSpecificationString();
 			game.ParseAuction(auction);
-			var callDetails = SuggestCall(game);
-			return callDetails.Call.ToString();
+			return SuggestCall(game);
 		}
 
 		private static string RequireCanonicalSystem(string bidSystem, string parameterName)
