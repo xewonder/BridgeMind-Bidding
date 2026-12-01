@@ -256,11 +256,17 @@ namespace TestBridgeBidder
             }
 
             // And the two ends of the scale are both actually reachable, otherwise the invariant
-            // above could hold for a value that never varies.
+            // above could hold for a value that never varies - which is precisely the defect this
+            // replaces.  An identifier the engine reports NO gaps for must come back Full, so a
+            // hard-coded Partial reddens here.
             Assert.AreEqual(BiddingSupport.Full, BiddingIdentifiers.SupportForSystem(BiddingIdentifiers.TwoOverOneGameForce));
             Assert.AreEqual(BiddingSupport.Partial, BiddingIdentifiers.SupportForSystem(BiddingIdentifiers.PrecisionClub));
             Assert.AreEqual(BiddingSupport.Partial, BiddingIdentifiers.SupportForConvention(Std));
             Assert.AreEqual(BiddingSupport.Partial, BiddingIdentifiers.SupportForConvention(Mod));
+            Assert.AreEqual(BiddingSupport.Full, BiddingIdentifiers.SupportForSystem("NotASystem"),
+                "support for a gap-free identifier is not Full, so it is still a constant");
+            Assert.AreEqual(BiddingSupport.Full, BiddingIdentifiers.SupportForConvention("NotAConvention"),
+                "support for a gap-free identifier is not Full, so it is still a constant");
         }
 
         [TestMethod]

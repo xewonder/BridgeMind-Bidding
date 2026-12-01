@@ -528,7 +528,141 @@ public class CappellettiDefinitionsExportTests
         }
     }
 
+    /// <summary>
+    /// The trigger scope in this document must be the engine's own array, not a hand-written
+    /// description of it.  A document that states a scope the gate does not enforce is worse than
+    /// one that states none, because a consumer will trust it.
+    /// </summary>
+    [TestMethod]
+    public void Document_TriggerScopeIsVerbatimFromTheEngine()
+    {
+        using var doc = LoadDocument();
+        foreach (var id in new[] { Std, Mod })
+        {
+            var trigger = VariantOf(doc, id).GetProperty("trigger");
+
+            CollectionAssert.AreEqual(Cappelletti.TriggerConditions.ToList(),
+                Strings(trigger, "engineConditions"),
+                id + ": engineConditions is not Cappelletti.TriggerConditions");
+            CollectionAssert.AreEqual(Cappelletti.TriggersOn.ToList(),
+                Strings(trigger, "triggersOn"),
+                id + ": triggersOn is not Cappelletti.TriggersOn");
+            CollectionAssert.AreEqual(Cappelletti.DoesNotTriggerOn.ToList(),
+                Strings(trigger, "doesNotTriggerOn"),
+                id + ": doesNotTriggerOn is not Cappelletti.DoesNotTriggerOn");
+            CollectionAssert.AreEqual(Cappelletti.StampedGaps.ToList(),
+                Strings(trigger, "nearMissGapsStampedOnTheCall"),
+                id + ": the stamped-gap list is not Cappelletti.StampedGaps");
+
+            Assert.AreEqual(UserText.CappellettiUnsupported, trigger.GetProperty("stampPrefix").GetString(),
+                id + ": the stamp prefix published is not the one the engine writes");
+            StringAssert.Contains(trigger.GetProperty("evaluatedBy").GetString(), "EvaluateTrigger");
+            StringAssert.Contains(trigger.GetProperty("readableThrough").GetString(), "GapNameOf");
+
+            // Item 2 of the gaps is DEFINED scope here, not an omission: a consumer must be able to
+            // see that a 1NT overcall, a 2NT opening and a strong club are not triggers.
+            var doesNot = string.Join(" | ", Strings(trigger, "doesNotTriggerOn"));
+            StringAssert.Contains(doesNot, "1NT OVERCALL");
+            StringAssert.Contains(doesNot, "2NT opening");
+            StringAssert.Contains(doesNot, "strong-club");
+        }
+    }
+
+    /// <summary>
+    /// Each probed position must carry the engine's own reason, and the near-miss gap where one
+    /// applies.  Without this the document says WHERE the convention fires but not what the engine
+    /// reports where it does not.
+    /// </summary>
+    [TestMethod]
+    public void Document_TriggerProbesCarryTheEnginesReasonAndNearMissGap()
+    {
+        using var doc = LoadDocument();
+        foreach (var id in new[] { Std, Mod })
+        {
+            var probes = VariantOf(doc, id).GetProperty("trigger").GetProperty("probedPositions")
+                .EnumerateArray().ToList();
+
+            var fired = probes.Single(p => p.GetProperty("label").GetString() == "direct seat, dealer North");
+            Assert.IsTrue(fired.GetProperty("cappellettiApplies").GetBoolean());
+            Assert.AreEqual(JsonValueKind.Null, fired.GetProperty("nearMissGap").ValueKind,
+                "a position inside the agreement was given a near-miss gap");
+
+            var passedHand = probes.Single(p =>
+                p.GetProperty("label").GetString()!.Contains("passed hand", StringComparison.Ordinal));
+            Assert.IsFalse(passedHand.GetProperty("cappellettiApplies").GetBoolean());
+            Assert.AreEqual(Cappelletti.GapPassedHand, passedHand.GetProperty("nearMissGap").GetString(),
+                id + ": the passed-hand probe does not name the gap the engine stamps there");
+
+            var redoubled = probes.Single(p =>
+                p.GetProperty("label").GetString()!.Contains("redoubled our penalty double", StringComparison.Ordinal));
+            Assert.IsFalse(redoubled.GetProperty("cappellettiApplies").GetBoolean());
+            Assert.AreEqual(Cappelletti.GapDoubledOrRedoubledOneNotrump,
+                redoubled.GetProperty("nearMissGap").GetString(),
+                id + ": the redoubled-1NT probe does not name its gap");
+
+            var twoNotrump = probes.Single(p =>
+                p.GetProperty("label").GetString()!.Contains("opened 2NT", StringComparison.Ordinal));
+            Assert.IsFalse(twoNotrump.GetProperty("cappellettiApplies").GetBoolean());
+            Assert.AreEqual(Cappelletti.GapNonOneNotrumpOpening, twoNotrump.GetProperty("reason").GetString(),
+                id + ": a 2NT opening is not reported against the trigger-scope gap");
+            Assert.AreEqual(JsonValueKind.Null, twoNotrump.GetProperty("nearMissGap").ValueKind,
+                id + ": a 2NT opening was reported as a near miss, which would annotate every " +
+                      "non-1NT auction with a Cappelletti caveat");
+
+            foreach (var probe in probes)
+            {
+                Assert.IsFalse(string.IsNullOrWhiteSpace(probe.GetProperty("reason").GetString()),
+                    id + ": a probed position carries no reason");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The published <c>support</c> value must say it is derived, and the gap list must be
+    /// attributed to the engine array it comes from.  A value with no stated source is a constant
+    /// a consumer cannot check - which is exactly what it was before.
+    /// </summary>
+    [TestMethod]
+    public void Document_SupportIsPublishedAsDerivedFromTheEngineGapList()
+    {
+        using var doc = LoadDocument();
+        foreach (var id in new[] { Std, Mod })
+        {
+            var registry = VariantOf(doc, id).GetProperty("registry");
+            Assert.AreEqual(BiddingIdentifiers.SupportForConvention(id).ToString().ToLowerInvariant(),
+                registry.GetProperty("support").GetString());
+            Assert.AreEqual(Cappelletti.ReportedGaps.Length,
+                registry.GetProperty("reportedGapCount").GetInt32());
+            StringAssert.Contains(registry.GetProperty("supportDerivedFrom").GetString(), "ReportedGaps",
+                id + ": the document does not say support is derived from the engine gap list");
+            StringAssert.Contains(registry.GetProperty("reportedGapSource").GetString(),
+                "Cappelletti.ReportedGaps");
+        }
+
+        var family = doc.RootElement.GetProperty("unsupported").GetProperty("cappellettiFamily");
+        Assert.AreEqual(Cappelletti.ReportedGaps.Length, family.GetProperty("reportedGapCount").GetInt32());
+        CollectionAssert.AreEqual(Cappelletti.StampedGaps.ToList(), Strings(family, "stampedGaps"));
+        CollectionAssert.AreEqual(Cappelletti.ScopeGaps.ToList(), Strings(family, "scopeGaps"));
+        CollectionAssert.AreEqual(Cappelletti.ContinuationGaps.ToList(), Strings(family, "continuationGaps"));
+
+        // The three classifications must partition the published list, or a consumer cannot tell a
+        // gap the engine stamps on a call from one it only ever states as scope.
+        var classified = Strings(family, "stampedGaps")
+            .Concat(Strings(family, "scopeGaps"))
+            .Concat(Strings(family, "continuationGaps"))
+            .ToList();
+        CollectionAssert.AreEquivalent(Strings(family, "gaps"), classified,
+            "the gap classifications in the document do not partition the published gap list");
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private static JsonElement VariantOf(JsonDocument doc, string variantId) =>
+        doc.RootElement.GetProperty("variants").EnumerateArray()
+           .Single(v => v.GetProperty("id").GetString() == variantId);
+
+    private static List<string> Strings(JsonElement element, string propertyName) =>
+        element.GetProperty(propertyName).EnumerateArray().Select(e => e.GetString()!).ToList();
 
     private sealed class Published
     {
