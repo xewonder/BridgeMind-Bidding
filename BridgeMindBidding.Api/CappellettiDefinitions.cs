@@ -737,6 +737,7 @@ public static class CappellettiDefinitions
             json.WriteString("auction", cont.Auction);
             json.WriteString("auctionForEngine", cont.AuctionForEngine);
             if (cont.Purpose != null) json.WriteString("purpose", cont.Purpose);
+            json.WriteString("conventions", cont.Conventions);
             // Which modelled position the ENGINE says this seat is in. Null means the block was
             // measured at a seat the gate does not name, which the coverage assertion reports as
             // copy that belongs to no position rather than quietly accepting it.
@@ -1040,6 +1041,15 @@ public static class CappellettiDefinitions
         public string? Position;
 
         /// <summary>
+        /// The FULL agreement this block was measured under - the variant plus any sub-agreement
+        /// token the reachable row carried (for example <c>Cappelletti, CappellettiAfterPass</c> for
+        /// the passed hand). Read back from what was handed to the engine, so a consumer replaying
+        /// the block's auction asks for the same agreement the measurement did and cannot reproduce
+        /// it under the wrong one.
+        /// </summary>
+        public string Conventions = "";
+
+        /// <summary>
         /// Every row of <see cref="Cappelletti.ReachablePositions"/> that the gate classifies as
         /// this same position, measured by replay. Published so a reader can see which further
         /// auctions the agreement in this block also governs, without this document having to
@@ -1221,7 +1231,10 @@ public static class CappellettiDefinitions
         // the SAME agreement governs, so the reader sees the breadth without this file inventing a
         // second copy store for it.
         var row = rows[0];
-        var auction = RowAuction(row, variantId);
+        var engineAuction = RowAuction(row, variantId);
+        // readable spelling: X -> Double, XX -> Redouble, the inverse of Token().
+        var auction = string.Join(' ', engineAuction.Split(' ').Select(t =>
+            t == "X" ? "Double" : t == "XX" ? "Redouble" : t));
         var conventions = RowConventions(row, variantId);
 
         var cont = new ContinuationMeasurement
@@ -1231,7 +1244,8 @@ public static class CappellettiDefinitions
             After = AfterOf(position, auction),
             Seat = SeatOf(position, row.Seat),
             Auction = auction,
-            AuctionForEngine = Tokenize(auction),
+            AuctionForEngine = engineAuction,
+            Conventions = conventions,
             Purpose = PurposeOf(position, conventions),
         };
         foreach (var other in rows.Skip(1))
@@ -1603,6 +1617,7 @@ public static class CappellettiDefinitions
         var cont = new ContinuationMeasurement
         {
             Key = "advancerAfter" + AdvancerKeySuffix(m, overcall),
+            Conventions = variantId,
             After = overcall,
             Seat = "advancer (partner of the overcaller)",
             Auction = auction,
@@ -1669,6 +1684,7 @@ public static class CappellettiDefinitions
                       "the hand, not from the bid - this is the point of the convention.",
         };
 
+        cont.Conventions = variantId;
         var byHand = new List<(string HandType, string Pbn, string Call)>();
         foreach (var (handType, pbn) in OvercallProbeHands)
         {
@@ -1733,6 +1749,7 @@ public static class CappellettiDefinitions
                       "promised length in the denomination WE bid; if that is not our suit we must say so, " +
                       "which is the whole reason the bid is artificial.",
         };
+        cont.Conventions = variantId;
         var choices = ChoicesFor(DealFor("N", 2, OvercallProbeHands[1].Pbn), Tokenize(auction), variantId);
         cont.Position = MeasuredPosition(DealFor("N", 2, OvercallProbeHands[1].Pbn), auction, variantId);
         foreach (var kv in Ordered(choices))
@@ -1757,6 +1774,7 @@ public static class CappellettiDefinitions
             Purpose = "The overcaller names the minor in answer to the 2NT ask. The ask is forcing one " +
                       "round, so this position must always produce a call.",
         };
+        cont.Conventions = variantId;
         var choices = ChoicesFor(DealFor("N", 2, OvercallProbeHands[5].Pbn), auction, variantId);
         cont.Position = MeasuredPosition(DealFor("N", 2, OvercallProbeHands[5].Pbn), auction, variantId);
         foreach (var kv in Ordered(choices))
@@ -1782,6 +1800,7 @@ public static class CappellettiDefinitions
                       "for that suit is declared first and always wins - so this position is always " +
                       "exactly 5-5.",
         };
+        cont.Conventions = variantId;
         var choices = ChoicesFor(DealFor("N", 2, OvercallProbeHands[4].Pbn), auction, variantId);
         cont.Position = MeasuredPosition(DealFor("N", 2, OvercallProbeHands[4].Pbn), auction, variantId);
         foreach (var kv in Ordered(choices))

@@ -868,6 +868,7 @@
           "auction": "1NT Double Pass",
           "auctionForEngine": "1NT X Pass",
           "purpose": "Responses to the PENALTY DOUBLE. Pass defends; a two-level suit is a weak run-out.",
+          "conventions": "Cappelletti",
           "position": "AdvanceAfterPenaltyDouble",
           "calls": [
             {
@@ -1037,6 +1038,7 @@
           "auction": "1NT 2C Pass",
           "auctionForEngine": "1NT 2C Pass",
           "purpose": "Responses to the ONE-LONG-SUIT overcall. The relay ask is 2D; it is forcing one round and obliges the overcaller to name the suit. Passing the overcall shows length in the denomination actually bid and asks partner to correct if that is not their suit.",
+          "conventions": "Cappelletti",
           "position": "AdvanceAfterOneSuitedBid",
           "calls": [
             {
@@ -1208,6 +1210,7 @@
           "auction": "1NT 2D Pass",
           "auctionForEngine": "1NT 2D Pass",
           "purpose": "Responses to the BOTH-MAJORS overcall. Note that passing promises length in the denomination partner bid - which is NOT either of the majors the call describes.",
+          "conventions": "Cappelletti",
           "position": "AdvanceAfterBothMajorsBid",
           "calls": [
             {
@@ -1469,6 +1472,7 @@
           "auction": "1NT 2H Pass",
           "auctionForEngine": "1NT 2H Pass",
           "purpose": "Responses to a MAJOR-AND-A-MINOR overcall. 2NT asks for the minor and is forcing one round.",
+          "conventions": "Cappelletti",
           "position": "AdvanceAfterMajorAndMinorBid",
           "calls": [
             {
@@ -1706,6 +1710,7 @@
           "auction": "1NT 2S Pass",
           "auctionForEngine": "1NT 2S Pass",
           "purpose": "Responses to a MAJOR-AND-A-MINOR overcall. 2NT asks for the minor and is forcing one round.",
+          "conventions": "Cappelletti",
           "position": "AdvanceAfterMajorAndMinorBid",
           "calls": [
             {
@@ -1943,6 +1948,7 @@
           "auction": "1NT 2NT Pass",
           "auctionForEngine": "1NT 2NT Pass",
           "purpose": "Responses to the BOTH-MINORS overcall.",
+          "conventions": "Cappelletti",
           "position": "AdvanceAfterBothMinorsBid",
           "calls": [
             {
@@ -2148,6 +2154,7 @@
           "auction": "1NT 2C Pass 2D Pass",
           "auctionForEngine": "1NT 2C Pass 2D Pass",
           "purpose": "The overcaller names the six-card suit in answer to the relay. The suit comes from the hand, not from the bid - this is the point of the convention.",
+          "conventions": "Cappelletti",
           "position": "OvercallerRelayAnswer",
           "calls": [
             {
@@ -2325,6 +2332,7 @@
           "auction": "1NT 2C Pass Pass Double",
           "auctionForEngine": "1NT 2C Pass Pass X",
           "purpose": "The overcaller's correction after partner passed the one-suited bid. Partner's pass promised length in the denomination WE bid; if that is not our suit we must say so, which is the whole reason the bid is artificial.",
+          "conventions": "Cappelletti",
           "position": "OvercallerCorrectionAfterPass",
           "calls": [
             {
@@ -2461,6 +2469,7 @@
           "auction": "1NT 2H Pass 2NT Pass",
           "auctionForEngine": "1NT 2H Pass 2NT Pass",
           "purpose": "The overcaller names the minor in answer to the 2NT ask. The ask is forcing one round, so this position must always produce a call.",
+          "conventions": "Cappelletti",
           "position": "OvercallerMinorAskAnswer",
           "calls": [
             {
@@ -2524,6 +2533,7 @@
           "auction": "1NT 2D Pass 2NT Pass",
           "auctionForEngine": "1NT 2D Pass 2NT Pass",
           "purpose": "The overcaller answers partner's balanced game invitation: sign off in 3H on a minimum, accept in 4H on a maximum. Only hearts is offered, because the both-majors overcall is unreachable with a six-card major - the one-suited rung for that suit is declared first and always wins - so this position is always exactly 5-5.",
+          "conventions": "Cappelletti",
           "position": "OvercallerMajorInviteAnswer",
           "calls": [
             {
@@ -2601,6 +2611,7 @@
           "auction": "Pass 1NT Pass Pass",
           "auctionForEngine": "Pass 1NT Pass Pass",
           "purpose": "The PASSED HAND's rungs, reached only because CappellettiAfterPass is agreed. The principled difference from an unpassed hand is the double: it is 'takeout double by a passed hand' and the penalty rung ('penalty double of 1NT') is never offered here, because the opening pass already denied opening values. The 2-level rungs are the variant's own, split by treatment exactly as for an unpassed hand.",
+          "conventions": "Cappelletti,CappellettiAfterPass",
           "position": "PassedHandOverTheirOneNotrump",
           "calls": [
             {
@@ -2983,6 +2994,7 @@
           "auction": "Pass 1NT Pass Pass",
           "auctionForEngine": "Pass 1NT Pass Pass",
           "purpose": "The PASSED HAND with CappellettiAfterPass NOT agreed - the default, and what every request that never sends the token gets. This is a modelled ANSWER and not a gap: the natural/competitive ladder governs, and the engine stamps 'Cappelletti not agreed for a passed hand' on every call it produces here so a reader is never left to infer which agreement is in force. The calls below are therefore NATURAL answers, not convention rungs.",
+          "conventions": "Cappelletti",
           "position": "PassedHandAgreementOffNaturalLadder",
           "calls": [
             {
@@ -3573,6 +3585,7 @@
           "auction": "1NT 2C 2D",
           "auctionForEngine": "1NT 2C 2D",
           "purpose": "The ADVANCER over their interference. Their call does not delete the agreement, so this is the agreed ladder and not the generic competitive one: 'takeout of the unbid suits' (shortness in theirs), 'no fit and nothing to describe now', a new suit natural 5+ non-forcing, 'cue-bid ask in the opponents' suit', and 'natural competitive invitation'. Over their DOUBLE of one of our calls the convention stays on over a double and 'redouble, 10+ values'.",
+          "conventions": "Cappelletti",
           "position": "AdvancerOverTheirInterference",
           "otherReachableAuctions": [
             "1NT 2C X | seat 4",
@@ -3809,11 +3822,12 @@
         },
         {
           "key": "overcallerRebidOverTheirInterference",
-          "after": "1NT 2C Pass 2D X (their interference over our ask)",
+          "after": "1NT 2C Pass 2D Double (their interference over our ask)",
           "seat": "overcaller, contested rebid",
-          "auction": "1NT 2C Pass 2D X",
+          "auction": "1NT 2C Pass 2D Double",
           "auctionForEngine": "1NT 2C Pass 2D X",
           "purpose": "The OVERCALLER's rebid over their interference, with partner's relay or ask still standing. The overcaller NAMES the suit its convention call already promised - six cards for the one-suited rung, since that rung promised six - so a named suit here is an answer to the ask, not a fresh overcall.",
+          "conventions": "Cappelletti",
           "position": "OvercallerRebidOverTheirInterference",
           "otherReachableAuctions": [
             "1NT 2C Pass 2D 3C | seat 2"
@@ -4044,11 +4058,12 @@
         },
         {
           "key": "advancerOverTheirRedouble",
-          "after": "1NT X XX (their redouble of our penalty double)",
+          "after": "1NT Double Redouble (their redouble of our penalty double)",
           "seat": "advancer (partner of our penalty doubler)",
-          "auction": "1NT X XX",
+          "auction": "1NT Double Redouble",
           "auctionForEngine": "1NT X XX",
           "purpose": "The ADVANCER over their REDOUBLE of our penalty double. The artificial rungs are OFF here: 'leave the redoubled 1NT in for penalty', a new suit is 'natural run-out, 5+ cards, weak', 2NT is 'both minors, run-out', and the double is 'values for penalty over their redouble'. No artificial rung meaning is forced onto a redoubled 1NT, and no ask is registered - their redouble removed the rungs that would answer one.",
+          "conventions": "Cappelletti",
           "position": "AdvancerOverTheirRedouble",
           "calls": [
             {
@@ -4259,11 +4274,12 @@
         },
         {
           "key": "doublerSecondTurnOverRedoubledOneNotrump",
-          "after": "1NT X Pass Pass XX (redoubled 1NT still the contract)",
+          "after": "1NT Double Pass Pass Redouble (redoubled 1NT still the contract)",
           "seat": "the doubler's second turn",
-          "auction": "1NT X Pass Pass XX",
+          "auction": "1NT Double Pass Pass Redouble",
           "auctionForEngine": "1NT X Pass Pass XX",
           "purpose": "The DOUBLER's second turn over a redoubled 1NT. 'leave the redoubled 1NT in for penalty' is what the double was for; a new suit is a 'light natural escape from the redoubled 1NT' from a contract this pair may now be too weak to defend. Nothing artificial: the rungs were never on over a doubled 1NT.",
+          "conventions": "Cappelletti",
           "position": "DoublerSecondTurnOverRedoubledOneNotrump",
           "otherReachableAuctions": [
             "1NT X XX Pass Pass | seat 2"
@@ -5373,6 +5389,7 @@
           "auction": "1NT Double Pass",
           "auctionForEngine": "1NT X Pass",
           "purpose": "Responses to the PENALTY DOUBLE. Pass defends; a two-level suit is a weak run-out.",
+          "conventions": "ModifiedCappelletti",
           "position": "AdvanceAfterPenaltyDouble",
           "calls": [
             {
@@ -5542,6 +5559,7 @@
           "auction": "1NT 2C Pass",
           "auctionForEngine": "1NT 2C Pass",
           "purpose": "Responses to the BOTH-MAJORS overcall. Note that passing promises length in the denomination partner bid - which is NOT either of the majors the call describes.",
+          "conventions": "ModifiedCappelletti",
           "position": "AdvanceAfterBothMajorsBid",
           "calls": [
             {
@@ -5803,6 +5821,7 @@
           "auction": "1NT 2D Pass",
           "auctionForEngine": "1NT 2D Pass",
           "purpose": "Responses to the ONE-LONG-SUIT overcall. The relay ask is 2H; it is forcing one round and obliges the overcaller to name the suit. Passing the overcall shows length in the denomination actually bid and asks partner to correct if that is not their suit.",
+          "conventions": "ModifiedCappelletti",
           "position": "AdvanceAfterOneSuitedBid",
           "calls": [
             {
@@ -5941,6 +5960,7 @@
           "auction": "1NT 2H Pass",
           "auctionForEngine": "1NT 2H Pass",
           "purpose": "Responses to a MAJOR-AND-A-MINOR overcall. 2NT asks for the minor and is forcing one round.",
+          "conventions": "ModifiedCappelletti",
           "position": "AdvanceAfterMajorAndMinorBid",
           "calls": [
             {
@@ -6178,6 +6198,7 @@
           "auction": "1NT 2S Pass",
           "auctionForEngine": "1NT 2S Pass",
           "purpose": "Responses to a MAJOR-AND-A-MINOR overcall. 2NT asks for the minor and is forcing one round.",
+          "conventions": "ModifiedCappelletti",
           "position": "AdvanceAfterMajorAndMinorBid",
           "calls": [
             {
@@ -6415,6 +6436,7 @@
           "auction": "1NT 2NT Pass",
           "auctionForEngine": "1NT 2NT Pass",
           "purpose": "Responses to the BOTH-MINORS overcall.",
+          "conventions": "ModifiedCappelletti",
           "position": "AdvanceAfterBothMinorsBid",
           "calls": [
             {
@@ -6620,6 +6642,7 @@
           "auction": "1NT 2D Pass 2H Pass",
           "auctionForEngine": "1NT 2D Pass 2H Pass",
           "purpose": "The overcaller names the six-card suit in answer to the relay. The suit comes from the hand, not from the bid - this is the point of the convention.",
+          "conventions": "ModifiedCappelletti",
           "position": "OvercallerRelayAnswer",
           "calls": [
             {
@@ -6764,6 +6787,7 @@
           "auction": "1NT 2D Pass Pass Double",
           "auctionForEngine": "1NT 2D Pass Pass X",
           "purpose": "The overcaller's correction after partner passed the one-suited bid. Partner's pass promised length in the denomination WE bid; if that is not our suit we must say so, which is the whole reason the bid is artificial.",
+          "conventions": "ModifiedCappelletti",
           "position": "OvercallerCorrectionAfterPass",
           "calls": [
             {
@@ -6900,6 +6924,7 @@
           "auction": "1NT 2H Pass 2NT Pass",
           "auctionForEngine": "1NT 2H Pass 2NT Pass",
           "purpose": "The overcaller names the minor in answer to the 2NT ask. The ask is forcing one round, so this position must always produce a call.",
+          "conventions": "ModifiedCappelletti",
           "position": "OvercallerMinorAskAnswer",
           "calls": [
             {
@@ -6963,6 +6988,7 @@
           "auction": "1NT 2C Pass 2NT Pass",
           "auctionForEngine": "1NT 2C Pass 2NT Pass",
           "purpose": "The overcaller answers partner's balanced game invitation: sign off in 3H on a minimum, accept in 4H on a maximum. Only hearts is offered, because the both-majors overcall is unreachable with a six-card major - the one-suited rung for that suit is declared first and always wins - so this position is always exactly 5-5.",
+          "conventions": "ModifiedCappelletti",
           "position": "OvercallerMajorInviteAnswer",
           "calls": [
             {
@@ -7040,6 +7066,7 @@
           "auction": "Pass 1NT Pass Pass",
           "auctionForEngine": "Pass 1NT Pass Pass",
           "purpose": "The PASSED HAND's rungs, reached only because CappellettiAfterPass is agreed. The principled difference from an unpassed hand is the double: it is 'takeout double by a passed hand' and the penalty rung ('penalty double of 1NT') is never offered here, because the opening pass already denied opening values. The 2-level rungs are the variant's own, split by treatment exactly as for an unpassed hand.",
+          "conventions": "ModifiedCappelletti,CappellettiAfterPass",
           "position": "PassedHandOverTheirOneNotrump",
           "calls": [
             {
@@ -7422,6 +7449,7 @@
           "auction": "Pass 1NT Pass Pass",
           "auctionForEngine": "Pass 1NT Pass Pass",
           "purpose": "The PASSED HAND with CappellettiAfterPass NOT agreed - the default, and what every request that never sends the token gets. This is a modelled ANSWER and not a gap: the natural/competitive ladder governs, and the engine stamps 'Cappelletti not agreed for a passed hand' on every call it produces here so a reader is never left to infer which agreement is in force. The calls below are therefore NATURAL answers, not convention rungs.",
+          "conventions": "ModifiedCappelletti",
           "position": "PassedHandAgreementOffNaturalLadder",
           "calls": [
             {
@@ -8012,6 +8040,7 @@
           "auction": "1NT 2D 2H",
           "auctionForEngine": "1NT 2D 2H",
           "purpose": "The ADVANCER over their interference. Their call does not delete the agreement, so this is the agreed ladder and not the generic competitive one: 'takeout of the unbid suits' (shortness in theirs), 'no fit and nothing to describe now', a new suit natural 5+ non-forcing, 'cue-bid ask in the opponents' suit', and 'natural competitive invitation'. Over their DOUBLE of one of our calls the convention stays on over a double and 'redouble, 10+ values'.",
+          "conventions": "ModifiedCappelletti",
           "position": "AdvancerOverTheirInterference",
           "otherReachableAuctions": [
             "1NT 2D X | seat 4",
@@ -8248,11 +8277,12 @@
         },
         {
           "key": "overcallerRebidOverTheirInterference",
-          "after": "1NT 2D Pass 2H X (their interference over our ask)",
+          "after": "1NT 2D Pass 2H Double (their interference over our ask)",
           "seat": "overcaller, contested rebid",
-          "auction": "1NT 2D Pass 2H X",
+          "auction": "1NT 2D Pass 2H Double",
           "auctionForEngine": "1NT 2D Pass 2H X",
           "purpose": "The OVERCALLER's rebid over their interference, with partner's relay or ask still standing. The overcaller NAMES the suit its convention call already promised - six cards for the one-suited rung, since that rung promised six - so a named suit here is an answer to the ask, not a fresh overcall.",
+          "conventions": "ModifiedCappelletti",
           "position": "OvercallerRebidOverTheirInterference",
           "otherReachableAuctions": [
             "1NT 2D Pass 2H 3C | seat 2"
@@ -8483,11 +8513,12 @@
         },
         {
           "key": "advancerOverTheirRedouble",
-          "after": "1NT X XX (their redouble of our penalty double)",
+          "after": "1NT Double Redouble (their redouble of our penalty double)",
           "seat": "advancer (partner of our penalty doubler)",
-          "auction": "1NT X XX",
+          "auction": "1NT Double Redouble",
           "auctionForEngine": "1NT X XX",
           "purpose": "The ADVANCER over their REDOUBLE of our penalty double. The artificial rungs are OFF here: 'leave the redoubled 1NT in for penalty', a new suit is 'natural run-out, 5+ cards, weak', 2NT is 'both minors, run-out', and the double is 'values for penalty over their redouble'. No artificial rung meaning is forced onto a redoubled 1NT, and no ask is registered - their redouble removed the rungs that would answer one.",
+          "conventions": "ModifiedCappelletti",
           "position": "AdvancerOverTheirRedouble",
           "calls": [
             {
@@ -8698,11 +8729,12 @@
         },
         {
           "key": "doublerSecondTurnOverRedoubledOneNotrump",
-          "after": "1NT X Pass Pass XX (redoubled 1NT still the contract)",
+          "after": "1NT Double Pass Pass Redouble (redoubled 1NT still the contract)",
           "seat": "the doubler's second turn",
-          "auction": "1NT X Pass Pass XX",
+          "auction": "1NT Double Pass Pass Redouble",
           "auctionForEngine": "1NT X Pass Pass XX",
           "purpose": "The DOUBLER's second turn over a redoubled 1NT. 'leave the redoubled 1NT in for penalty' is what the double was for; a new suit is a 'light natural escape from the redoubled 1NT' from a contract this pair may now be too weak to defend. Nothing artificial: the rungs were never on over a doubled 1NT.",
+          "conventions": "ModifiedCappelletti",
           "position": "DoublerSecondTurnOverRedoubledOneNotrump",
           "otherReachableAuctions": [
             "1NT X XX Pass Pass | seat 2"
