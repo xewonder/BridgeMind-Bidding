@@ -418,13 +418,13 @@ namespace TestBridgeBidder
         }
 
         [TestMethod]
-        [DataRow("AQJ987.62.54.432")]
-        [DataRow("KQJ98.AQ987.5.43")]
-        [DataRow("KQJ9.AQT.KJ9.T87")]
-        [DataRow("62.5.AQJ98.KQJ98")]
-        [DataRow("8762.5432.54.432")]
-        [DataRow("632.AQJ987.54.43")]
-        public void PassedHand_AgreementOffAnswersExactlyAsIfNoConventionWereConfigured(string hand)
+        [DataRow("AQJ987.62.54.432", "Pass")]
+        [DataRow("KQJ98.AQ987.5.43", "Pass")]
+        [DataRow("KQJ9.AQT.KJ9.T87", "Pass")]
+        [DataRow("62.5.AQJ98.KQJ98", "Pass")]
+        [DataRow("8762.5432.54.432", "Pass")]
+        [DataRow("632.AQJ987.54.43", "Pass")]
+        public void PassedHand_AgreementOffAnswersExactlyAsIfNoConventionWereConfigured(string hand, string expected)
         {
             // THE negative arm.  The default must change nothing: a pair that selected Cappelletti
             // but never agreed the passed-hand toggle gets the identical call to a pair with no
@@ -432,6 +432,16 @@ namespace TestBridgeBidder
             Assert.AreEqual(BidOf("W", 1, hand, PassedBalancing, null),
                             BidOf("W", 1, hand, PassedBalancing, Std),
                 "the agreement-off passed hand changed the call for " + hand);
+
+            // And the equality is pinned to an ABSOLUTE value, not only to a relation.  The
+            // competitive ladder passes all six of these hands; the OVERCALL ladder would bid
+            // 2S/2D/2H for several of them.  Asserting only the relation above stays green if BOTH
+            // routes are sent to the same wrong ladder, which is exactly the dispatcher defect the
+            // mutation plant on LCStandard.GetPositionCalls looks for.
+            Assert.AreEqual(expected, BidOf("W", 1, hand, PassedBalancing, Std),
+                "the agreement-off passed hand no longer answers from the competitive ladder: " + hand);
+            Assert.AreEqual(expected, BidOf("W", 1, hand, PassedBalancing, null),
+                "the no-convention baseline moved, so the comparison above proves nothing: " + hand);
         }
 
         [TestMethod]

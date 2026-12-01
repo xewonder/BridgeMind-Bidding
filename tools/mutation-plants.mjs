@@ -640,8 +640,8 @@ const PLANTS = [
     file: 'BridgeBidder/Conventions/Cappelletti.cs',
     // Over the overcaller these suit rungs ANSWER partner's ask, so they must not carry the 0-10
     // competitive cap: a 13-count would have no way to name its suit and the force would be passed.
-    find: '                    ? Shows(bid, Shape(suit, minLength, 13))\n                    : Shows(bid, Shape(suit, 5, 13));',
-    repl: '                    ? Shows(bid, Shape(suit, minLength, 13), Points(NonForcingSuitRange))\n                    : Shows(bid, Shape(suit, 5, 13));',
+    find: '                    ? Shows(bid, Shape(suit, minLength, 13))\n                    : Shows(bid, Shape(suit, 5, 13)));',
+    repl: '                    ? Shows(bid, Shape(suit, minLength, 13), Points(NonForcingSuitRange))\n                    : Shows(bid, Shape(suit, 5, 13)));',
     filter: 'FullyQualifiedName~Interference_OvercallersRebid',
   },
   {
