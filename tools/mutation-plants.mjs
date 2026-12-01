@@ -514,6 +514,17 @@ const PLANTS = [
     filter: 'FullyQualifiedName~PassedHand_|FullyQualifiedName~Capability_APassedHandIsSelectedButNotApplicable',
   },
   {
+    name: 'every non-1NT opening is treated as a near miss, so every overcall gets a Cappelletti caveat',
+    guards: 'Scope_ANonOneNotrumpOpeningIsReportedAsOutsideTheAgreement, Scope_AOneNotrumpOvercallByAnOpponentIsNotATrigger and Capability_ANonCappellettiAuctionRaisesNoConventionCaveat',
+    file: 'BridgeBidder/Conventions/Cappelletti.cs',
+    // Crying wolf is the failure this guards.  A trigger-scope statement must stay a REASON, not a
+    // stamp: promoting it means a Cappelletti caveat on every suit overcall in the game, which is
+    // noise that hides the passed-hand and redoubled-1NT caveats that actually matter.
+    find: '                return TriggerEvaluation.Outside(GapNonOneNotrumpOpening);',
+    repl: '                return TriggerEvaluation.NearMiss(GapNonOneNotrumpOpening);',
+    filter: 'FullyQualifiedName~Scope_ANonOneNotrumpOpening|FullyQualifiedName~Scope_AOneNotrumpOvercallByAnOpponent|FullyQualifiedName~Capability_ANonCappellettiAuctionRaisesNoConventionCaveat|FullyQualifiedName~Document_TriggerProbesCarryTheEnginesReasonAndNearMissGap',
+  },
+  {
     name: 'the doubled-1NT gate reads a neighbour\'s last call instead of the contract Risk',
     guards: 'DoubledOneNotrump_TheGateReadsTheContractRiskNotANeighboursLastCall',
     file: 'BridgeBidder/Conventions/Cappelletti.cs',
@@ -642,11 +653,14 @@ const PLANTS = [
   },
   {
     name: 'the explain path reads TrimShape bounds as suit promises',
-    guards: 'Explain_IdentifiesAnArtificialBidAndNamesNoSuitForIt and Explain_IdentifiesTheStandardBothMajorsBid',
+    guards: 'Explain_IdentifiesTheStandardBothMajorsBidAndNamesBothMajors',
     file: 'BridgeMindBidding.Api/SuggestBidExplanation.cs',
     // Same conflation the definitions export has its own plant for, on the wire side.  With the
-    // floor at zero every suit a balanced or ambiguous hand can hold counts as promised, so the
-    // ambiguous Modified 2D is described as showing four suits and reads as natural.
+    // floor at zero the trim bounds a balanced or two-suited hand publishes ("at most 3 clubs")
+    // read as promises, so the both-majors bid is described as showing four suits and no longer
+    // as artificial.  The ambiguous Modified 2D is NOT reddened by this plant and cannot be:
+    // ShowHand() publishes no shape entry at all for it, so there is no bound to misread - which is
+    // exactly why that call needs the floor to be right in the other direction.
     find: '            if (shape.Value.Min >= CappellettiDefinitions.PromisedLengthFloor)',
     repl: '            if (shape.Value.Min >= 0)',
     filter: 'FullyQualifiedName~Explain_Identifies',
