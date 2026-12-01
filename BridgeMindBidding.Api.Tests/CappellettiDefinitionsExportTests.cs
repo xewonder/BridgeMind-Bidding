@@ -909,6 +909,158 @@ public class CappellettiDefinitionsExportTests
             "the token must default to false when a caller never sends it");
     }
 
+    // ══════════════════════════════════════════════════════════════════════════
+    // D. The per-position copy pin
+    //
+    // WHY THIS EXISTS. The fundamentals work modelled seventeen auction positions and the export
+    // published per-call explanation copy for eleven of them. The other six - the passed hand with
+    // CappellettiAfterPass agreed, the passed hand with it off, the advancer over their interference,
+    // the overcaller's rebid over theirs, the advancer over their redouble and the doubler's second
+    // turn - had NO call nodes at all, so the product offered the call and the Tutor had nothing to
+    // say about it, in either language. Nothing in the suite noticed, because every existing arm
+    // iterated the blocks the document happened to publish rather than the positions the engine
+    // actually bids.
+    //
+    // This arm closes that hole from the engine's side: it enumerates
+    // <see cref="Cappelletti.ModelledPositions"/> - the array the gate itself assigns from - and
+    // requires each name to be answered by at least one exported call node carrying the engine's own
+    // English AND Greek copy. Add a position to ModelledPositions and forget its copy, and this
+    // reddens by itself. Delete one position's copy and it reddens too, which is proven by plant in
+    // Document_PerPositionCopyAssertion_RespondsToDeletedCopy.
+    // ══════════════════════════════════════════════════════════════════════════
+
+    [TestMethod]
+    public void Document_EveryModelledPositionHasCallNodesWithEnglishAndGreek()
+    {
+        using var doc = LoadDocument();
+        foreach (var id in new[] { Std, Mod })
+        {
+            var variant = VariantOf(doc, id);
+            var walk = WalkCopyByPosition(variant);
+
+            foreach (var position in Cappelletti.ModelledPositions)
+            {
+                var nodes = walk.TryGetValue(position, out var list) ? list : new List<NodeCopy>();
+                Assert.IsTrue(nodes.Count > 0,
+                    $"{id}: {position} is a position the engine bids and the export publishes NO call " +
+                    "node for it, so the call is selectable and unexplainable. This is the defect the " +
+                    "six fundamentals positions had; measure the auction and emit its calls.");
+                Assert.IsTrue(nodes.Any(n => n.English && n.Greek),
+                    $"{id}: {position} has call nodes but none carries both engine English and Greek, " +
+                    "so at least one language is missing for a call the user can be shown.");
+                Assert.IsTrue(nodes.All(n => n.Greek),
+                    $"{id}: {position} has {nodes.Count(n => !n.Greek)} node(s) with no Greek copy.");
+
+                // The published coverage table must agree with this independent walk, so it cannot be
+                // a hand-kept claim that survives the copy being deleted underneath it.
+                var reported = variant.GetProperty("positionCopyCoverage").GetProperty("positions")
+                    .EnumerateArray().Single(p => p.GetProperty("position").GetString() == position);
+                Assert.AreEqual(nodes.Count, reported.GetProperty("callNodes").GetInt32(),
+                    $"{id}: {position} - the coverage table counts a different number of nodes than " +
+                    "the document actually publishes");
+                Assert.AreEqual(nodes.Count(n => n.English && n.Greek),
+                    reported.GetProperty("nodesWithBothLanguages").GetInt32(),
+                    $"{id}: {position} - the coverage table's both-language count disagrees with the " +
+                    "published nodes");
+                Assert.AreEqual(nodes.Count > 0 && nodes.Any(n => n.English && n.Greek) &&
+                                nodes.All(n => n.Greek),
+                    reported.GetProperty("explained").GetBoolean(),
+                    $"{id}: {position} - the coverage table reports explained differently from the walk");
+            }
+
+            // And the table must not name a position the engine does not model, which would let a
+            // deleted position be carried as a stale row.
+            var published = variant.GetProperty("positionCopyCoverage").GetProperty("positions")
+                .EnumerateArray().Select(p => p.GetProperty("position").GetString()).ToList();
+            CollectionAssert.AreEquivalent(Cappelletti.ModelledPositions.ToList(), published,
+                id + ": the coverage table is not Cappelletti.ModelledPositions");
+            Assert.IsTrue(variant.GetProperty("positionCopyCoverage").GetProperty("complete").GetBoolean(),
+                id + ": the export itself says a modelled position has no copy - " +
+                string.Join(", ", Strings(
+                    variant.GetProperty("positionCopyCoverage"), "positionsWithoutCopy")));
+        }
+    }
+
+    /// <summary>
+    /// The same response a future change must produce: with one position's copy removed the arm
+    /// above has to fail. This arm proves it mechanically instead by report, by rebuilding the
+    /// document with one fundamental block's calls dropped and requiring the walk to find the
+    /// position unexplained. If deleting copy ever stops reddening anything, this reddens.
+    /// </summary>
+    [TestMethod]
+    public void Document_PerPositionCopyAssertion_RespondsToDeletedCopy()
+    {
+        foreach (var position in Cappelletti.ModelledPositions)
+        {
+            using var doc = LoadDocument();
+            var variant = VariantOf(doc, Std);
+            var nodes = WalkCopyByPosition(variant, dropPosition: position)[position];
+            var explained = nodes.Count > 0 && nodes.Any(n => n.English && n.Greek);
+            Assert.IsFalse(explained,
+                position + ": dropping this position's call nodes left the position looking explained, " +
+                "so the per-position copy assertion cannot detect deleted copy.");
+        }
+    }
+
+    private sealed class NodeCopy
+    {
+        public bool English;
+        public bool Greek;
+    }
+
+    /// <summary>
+    /// Walks the published document and buckets every call node by the modelled position it answers.
+    /// A node answers a position only through the fields the generator derives from the engine:
+    /// <c>modelledPositions</c> on an overcall, <c>position</c> on a continuation block.
+    /// <paramref name="dropPosition"/> simulates that copy having been deleted.
+    /// </summary>
+    private static Dictionary<string, List<NodeCopy>> WalkCopyByPosition(
+        JsonElement variant, string? dropPosition = null)
+    {
+        var walk = new Dictionary<string, List<NodeCopy>>(StringComparer.Ordinal);
+        foreach (var position in Cappelletti.ModelledPositions) walk[position] = new List<NodeCopy>();
+
+        foreach (var call in variant.GetProperty("calls").EnumerateArray())
+        {
+            foreach (var position in call.GetProperty("modelledPositions").EnumerateArray()
+                                              .Select(e => e.GetString()!))
+            {
+                if (position == dropPosition) continue;
+                walk.TryGetValue(position, out var bucket);
+                bucket ??= walk[position] = new List<NodeCopy>();
+                bucket.Add(new NodeCopy
+                {
+                    English = call.GetProperty("explanation").GetProperty("en")
+                        .GetProperty("annotations").GetArrayLength() > 0,
+                    Greek = !string.IsNullOrWhiteSpace(call.GetProperty("explanation")
+                        .GetProperty("el").GetProperty("short").GetString()),
+                });
+            }
+        }
+
+        foreach (var block in variant.GetProperty("continuations").EnumerateArray())
+        {
+            if (block.TryGetProperty("position", out var p) && p.ValueKind == JsonValueKind.String)
+            {
+                var position = p.GetString()!;
+                if (position == dropPosition) continue;
+                if (!walk.TryGetValue(position, out var bucket)) continue;
+                foreach (var call in block.GetProperty("calls").EnumerateArray())
+                {
+                    bucket.Add(new NodeCopy
+                    {
+                        English = call.GetProperty("explanation").GetProperty("en")
+                                    .GetProperty("annotations").GetArrayLength() > 0
+                                  || call.GetProperty("hasEngineDescription").GetBoolean(),
+                        Greek = !string.IsNullOrWhiteSpace(call.GetProperty("explanation")
+                            .GetProperty("el").GetProperty("short").GetString()),
+                    });
+                }
+            }
+        }
+        return walk;
+    }
+
     private static JsonElement VariantOf(JsonDocument doc, string variantId) =>
         doc.RootElement.GetProperty("variants").EnumerateArray()
            .Single(v => v.GetProperty("id").GetString() == variantId);

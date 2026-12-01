@@ -85,6 +85,18 @@ public static class GreekCopy
             ["points"] = "πόντοι",
             ["weak"] = "αδύναμο",
             ["undisclosed second suit"] = "δεύτερο χρώμα που δεν κατονομάζεται",
+
+            // Added with the fundamentals copy, for the six positions that had no Greek at all.
+            // None of these is attested in greta-bidding-integration's el locales, so every one of
+            // them is wording the owner has to read before it can be called reviewed.
+            ["interference (their call over ours)"] = "παρεμβολή",
+            ["doubled"] = "διπλό",
+            ["redoubled"] = "αναποδ",
+            ["shortness"] = "κοντοστάσια",
+            ["takeout (as a promise)"] = "ζήτημα χρώματος (takeout)",
+            ["values (honour strength)"] = "φύλλα",
+            ["passed hand"] = "χέρι που έχει περάσει",
+            ["to leave a contract in"] = "αφήνουμε μέσα",
         };
 
     private static readonly Dictionary<string, string> SuitEl = new(StringComparer.Ordinal)
@@ -192,6 +204,31 @@ public static class GreekCopy
         ["overcallerMajorInviteAnswer"] =
             "Ο παρεμβαίνων απαντά στο ισορροπημένο προσκλητικό για Μανς μετά τη δήλωση των δύο μαζέρ: " +
             "αρνείται με 3 Κούπες στο ελάχιστο, αποδέχεται με 4 Κούπες στο μέγιστο.",
+
+        // ── The six fundamentals positions ───────────────────────────────────
+        // Keyed by POSITION, exactly as the export keys its blocks, so the same sentence is correct
+        // under both treatments. Each says what the engine's own annotations for the position claim.
+        ["passedHandOverTheirOneNotrump"] =
+            "Τα σκαλοπάτια της Cappelletti σε χέρι που έχει περάσει, όταν η επιπλέον συμφωνία " +
+            "CappellettiAfterPass είναι ενεργή. Η αρχή είναι ίδια με το μη πασαμένο χέρι, με μία " +
+            "αρχή-διαφορά: το Κοντρέ είναι ζήτημα χρώματος και το τιμωρητικό σκαλοπάτι δεν υπάρχει.",
+        ["passedHandAgreementOffNaturalLadder"] =
+            "Το ίδιο χέρι που έχει περάσει χωρίς τη συμφωνία CappellettiAfterPass - η προεπιλογή, " +
+            "άρη στην κάθε αιτήματα που δεν στέλνουν το token μένουν αναλλοίωτα. Εδώ ορίζει η " +
+            "φυσική/αγωνιστική κλιμάκα: είναι μοντελοποιημένη απάντηση, όχι κενό της σύμβασης.",
+        ["advancerOverTheirInterference"] =
+            "Ο συνεχίζων πάνω στην παρεμβολή των αντιπάλων μέσα στη δική μας σύμβαση. Η παρεμβολή " +
+            "τους δεν σβήνει τη συμφωνία, οπότε αυτό δεν είναι η γενική ανταγωνιστική κλιμάκα.",
+        ["overcallerRebidOverTheirInterference"] =
+            "Ο παρεμβαίνων ξανά, πάνω στην παρεμβολή τους, με το ρελέ ή το ερώτημα του συνεχίζοντα " +
+            "σε ισχύ: κατονομάζει το χρώμα που είχε ήδη υποσχεθεί.",
+        ["advancerOverTheirRedouble"] =
+            "Ο συνεχίζων πάνω στο αναποδ των αντιπάλων στο δικό μας τιμωρητικό Κοντρέ. Τα τεχνητά " +
+            "σκαλοπάτια είναι σβηστά: μένουμε σε άμυνα, φεύγουμε φυσικά σε δικό μας χρώμα, ή παίζουμε " +
+            "και τα δύο μινέρ.",
+        ["doublerSecondTurnOverRedoubledOneNotrump"] =
+            "Ο δεύτερος γύρος αυτού που κάναμε το Κοντρέ, πάνω στο αναποδ 1NT: Πάσο για να μείνει " +
+            "μέσα, ή φυσική ελαφριά διαφυγή με μήκος.",
     };
 
     public static string ForBlock(string continuationKey) =>
@@ -237,6 +274,48 @@ public static class GreekCopy
             "Άρνηση του προσκλητικού: ελάχιστος παρεμβαίνων, 7-12 HCP, με πέντε Κούπες.",
         ["overcallerMajorInviteAnswer|4H"] =
             "Αποδοχή του προσκλητικού: μέγιστος παρεμβαίνων, 13+ HCP, με πέντε Κούπες.",
+
+        // ── The fundamentals the export used to publish no Greek for ──────────
+        // Same rule as above: only the calls whose meaning cannot be composed from the measured
+        // shape and strength are written out, and each key is a POSITION plus a call, never a
+        // treatment, so the copy stays correct for both variants. Where a denomination carries a
+        // different role in each variant (the cue-bid ask, the 2-level rungs) NO override is written
+        // here and the measured composer is used instead, because a role-blind sentence keyed on the
+        // denomination would be wrong for one of the two.
+        // REGISTER: παρεμβαίνων / παρεμβαίνοντα = the OVERCALLER, συνεχίζων = the advancer,
+        // παρεμβολή = the opponents' interference, διπλό = doubled, αναποδ = redoubled.
+        ["passedHandOverTheirOneNotrump|Double"] =
+            "Κοντρέ για takeout από χέρι που έχει περάσει: 7-17 HCP και τουλάχιστον τρία φύλλα σε κάθε " +
+            "μη δηλωμένο χρώμα. Δεν είναι τιμωρητικό - το Πάσο στην αρχή της δημοπρασίας έχει ήδη αρνηθεί " +
+            "φύλλα για άνοιγμα, γι' αυτό το σκαλοπάτι της τιμωρίας δεν προσφέρεται καν σε αυτή τη θέση.",
+        ["passedHandOverTheirOneNotrump|Pass"] =
+            "Πάσο: κανένα σκαλοπάτι της σύμβασης δεν ταιριάζει στο χέρι. Ο παρεμβαίνων που έχει ήδη " +
+            "περάσει δεν δεσμεύει δύναμη άνω του ορίου πάσο, οπότε η απουσία δήλωσης δεν είναι σφάλμα.",
+        ["passedHandAgreementOffNaturalLadder|Pass"] =
+            "Πάσο. Σε αυτή τη θέση η Cappelletti ΔΕΝ είναι συμφωνημένη για χέρι που έχει περάσει: η " +
+            "φυσική/αγωνιστική κλιμάκα ορίζει την απάντηση, και ο κινητήρας γράφει τον λόγο πάνω σε " +
+            "κάθε δήλωση. Είναι μοντελοποιημένη απάντηση, όχι κενό της σύμβασης.",
+        ["advancerOverTheirInterference|Pass"] =
+            "Πάσο ως συνεχίζων πάνω στην παρεμβολή τους: δεν έχεις συμφωνία ούτε κάτι να περιγράψεις " +
+            "αυτή τη στιγμή.",
+        ["advancerOverTheirInterference|Double"] =
+            "Κοντρέ ως συνεχίζων πάνω στην παρεμβολή τους: ζήτημα χρώματος στα μη δηλωμένα χρώματα " +
+            "(takeout), με κοντοστάσια στο δικό τους - γι' αυτό δεν είναι Κοντρέ για φύλλα.",
+        ["advancerOverTheirInterference|2NT"] =
+            "2NT ως φυσικός ανταγωνιστικός προσκλητικός: 11-12, ισορροπημένο με κρατήμα. Εδώ δεν " +
+            "είναι το τεχνητό νόημα της άμαχης ακολουθίας: η δική τους παρεμβολή πήρε τον χώρο που αυτό " +
+            "θα χρειαζόταν.",
+        ["overcallerRebidOverTheirInterference|Pass"] =
+            "Πάσο ως παρεμβαίνων πάνω στην παρεμβολή τους: τίποτα να προσθέτήσεις τώρα· η σύμβαση " +
+            "παραμένει σε ισχύ.",
+        ["advancerOverTheirRedouble|Pass"] =
+            "Πάσο πάνω στο αναποδ των αντιπάλων: μένουμε σε άμυνα στο 1NT με αναποδ. Είναι το συμβόλαιο " +
+            "για το οποίο γίνεται ο λόγος, άρα και για το οποίο μπορείς να μείνεις.",
+        ["advancerOverTheirRedouble|2NT"] =
+            "2NT: φυγή με και τα δύο μινέρ, 4-4. Δεν είναι ούτε το προσκλητικό ούτε το ερώτημα για " +
+            "μινέρ της άμαχης ακολουθίας - πάνω σε αναποδ 1NT τα τεχνητά σκαλοπάτια είναι σβηστά.",
+        ["doublerSecondTurnOverRedoubledOneNotrump|Pass"] =
+            "Πάσο: αφήνουμε μέσα το 1NT με αναποδ, 8+ HCP. Αυτός ήταν και ο λόγος του Κοντρέ.",
     };
 
     /// <summary>

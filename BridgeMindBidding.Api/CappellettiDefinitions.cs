@@ -145,6 +145,7 @@ public static class CappellettiDefinitions
         json.WriteStringValue("The doubled and redoubled 1NT gained positions over their redouble (pass = to play, new suit = natural weak run-out 5+, 2NT = both minors run-out) and on the doubler's second turn (pass = leave it in, new suit = light natural escape). No artificial meaning is forced onto those auctions, and double-of-the-redouble is not offered because it is an illegal call.");
         json.WriteStringValue("variantDiscriminator gained subAgreements[] - CappellettiAfterPass with its requiresExactlyOneOf, defaultWhenAbsent, rejectedWhen, engine-measured changesPositions and changesAuctionExamples - because the token is illegal on its own. It is NOT in BiddingIdentifiers.Conventions and so is not advertised as a selectable convention with a support value of its own; the published listedInConventionsRegistry flag states that, and is pinned by test.");
         json.WriteStringValue("trigger.engineConditions reordered to match the gate, triggersOn gained the two agreed passed-hand seats, doesNotTriggerOn now says what the doubled/reordered and passed-hand positions ARE rather than that they are unsupported, and trigger.probedPositions[] gained modelledPosition plus three new probed positions (after-pass agreement on, their double of our overcall, their bid over our relay).");
+        json.WriteStringValue("POSITION-KEYED PER-CALL COPY AND A COVERAGE TABLE. Six modelled positions had no call nodes at all - the passed hand with CappellettiAfterPass agreed, the passed hand with it off, the advancer over their interference, the overcaller's rebid over their interference, the advancer over their redouble, and the doubler's second turn over a redoubled 1NT - so they were selectable in the product and unexplainable. variants[].continuations[] now carries one measured block for each (replayed from Cappelletti.ReachablePositions, English off the engine's own annotations and GetCallDescriptions, Greek through the existing projection), every continuation block now publishes the position Cappelletti.PositionOf names for the seat it was measured at, every overcall node publishes the trigger positions its own menu was verified in, and variants[].positionCopyCoverage counts the nodes per position with engine English and with Greek and states whether the position is explained.");
         json.WriteEndArray();
         json.WriteString("method",
             "Every structural field is measured from the engine: roles by probing nine archetypal " +
@@ -428,7 +429,121 @@ public static class CappellettiDefinitions
         json.WriteEndArray();
 
         WriteContinuations(json, id, m);
+        WritePositionCopyCoverage(json, m);
         json.WriteEndObject();
+    }
+
+    /// <summary>
+    /// Per-position copy coverage, computed over the MEASURED model rather than declared: for every
+    /// name in <see cref="Cappelletti.ModelledPositions" />, how many call nodes answer it, and how
+    /// many of those carry English from the engine's annotations and Greek from the projection.
+    ///
+    /// This is the field that makes "modelled but unexplainable" visible. Six positions were modelled
+    /// in the engine and exported with no call nodes at all, so a consumer could offer the call and
+    /// had nothing to say about it; a table like this, derived from the same measurements the document
+    /// prints, makes that state a zero in a published count instead of a silent absence.
+    /// </summary>
+    private static void WritePositionCopyCoverage(Utf8JsonWriter json, VariantMeasurement m)
+    {
+        json.WriteStartObject("positionCopyCoverage");
+        json.WriteString("meaning",
+            "Per modelled position: the export paths that carry its per-call copy and how many of " +
+            "those call nodes carry engine English and Greek. Derived here from the same measured " +
+            "nodes the document prints - never typed in - so a position the engine bids but this " +
+            "document fails to explain shows up as callNodes 0 and explained false.");
+        json.WriteString("englishSource",
+            "BridgeBidding.CallAnnotation, and CallDetails.GetCallDescriptions() where it is flagged " +
+            "hasEngineDescription - both produced by the engine, never authored here");
+        json.WriteString("greekSource",
+            "BridgeMindBidding.Api.GreekCopy - new copy, not engine-sourced, awaiting owner review");
+
+        var unexplained = new List<string>();
+        json.WriteStartArray("positions");
+        foreach (var position in Cappelletti.ModelledPositions)
+        {
+            var answeredBy = new List<string>();
+            var nodes = new List<(string BlockKey, ContinuationCall Call)>();
+
+            // The trigger positions are answered by the variant's own calls[] array.
+            if (m.Overcalls.Values.Any(e => e.ModelledPositions.Contains(position, StringComparer.Ordinal)))
+            {
+                answeredBy.Add("calls[]");
+            }
+            foreach (var block in m.Continuations)
+            {
+                if (block.Position != position) continue;
+                answeredBy.Add("continuations[" + block.Key + "]");
+                foreach (var call in block.Calls) nodes.Add((block.Key, call));
+            }
+
+            var triggerNodes = m.Overcalls.Values
+                .Where(e => e.ModelledPositions.Contains(position, StringComparer.Ordinal))
+                .ToList();
+            var total = nodes.Count + triggerNodes.Count;
+            var withEn = nodes.Count(n => HasEngineEnglish(n.Call)) +
+                         triggerNodes.Count(e => e.Annotations.Count > 0);
+            var withBoth = nodes.Count(n => HasEngineEnglish(n.Call) && GreekForNodeIsPresent(n)) +
+                           triggerNodes.Count(e => e.Annotations.Count > 0 && !string.IsNullOrWhiteSpace(
+                               GreekCopy.ForOvercall(m.RoleOf(e.Call), m.DisplayName).Short));
+            var withEl = nodes.Count(GreekForNodeIsPresent) +
+                         triggerNodes.Count(e => !string.IsNullOrWhiteSpace(
+                           GreekCopy.ForOvercall(m.RoleOf(e.Call), m.DisplayName).Short));
+            // The rule the release needs: a position is explained when at least one of its exported
+            // call nodes carries BOTH the engine's English and the Greek projection. Counting only
+            // nodes that carry both would let a position with one node and no copy pass unnoticed,
+            // which is precisely how six positions went unexplained: they had no nodes at all.
+            var explained = total > 0 && withBoth > 0 && withEl == total;
+            if (!explained) unexplained.Add(position);
+
+            json.WriteStartObject();
+            json.WriteString("position", position);
+            json.WriteStartArray("answeredBy");
+            foreach (var path in answeredBy) json.WriteStringValue(path);
+            json.WriteEndArray();
+            json.WriteNumber("callNodes", total);
+            json.WriteNumber("nodesWithEngineEnglish", withEn);
+            json.WriteNumber("nodesWithGreek", withEl);
+            json.WriteNumber("nodesWithBothLanguages", withBoth);
+            json.WriteBoolean("explained", explained);
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
+
+        json.WriteStartArray("positionsWithoutCopy");
+        foreach (var position in unexplained) json.WriteStringValue(position);
+        json.WriteEndArray();
+        json.WriteBoolean("complete", unexplained.Count == 0);
+        json.WriteString("invariant",
+            "complete is true exactly when every name in Cappelletti.ModelledPositions is answered by " +
+            "at least one exported call node carrying the engine's English annotation AND Greek copy, and " +
+            "every call node answering it carries Greek. A position modelled by the engine and left " +
+            "unexplained by the document therefore turns this false by itself, which is what " +
+            "CappellettiDefinitionsExportTests pins.");
+        json.WriteEndObject();
+    }
+
+    /// <summary>
+    /// True when a continuation node carries English the engine produced for it: an attached
+    /// <see cref="CallAnnotation"/>, or the published per-rule description
+    /// (<c>CallDetails.GetCallDescriptions()</c>, transcribed into <c>shows</c> and flagged as
+    /// <c>hasEngineDescription</c> so this file's own fallback sentence can never be counted as
+    /// engine English).
+    /// </summary>
+    private static bool HasEngineEnglish(ContinuationCall call) =>
+        call.Annotations.Count > 0 || call.HasEngineDescription;
+
+    /// <summary>
+    /// True when the Greek projection produces non-empty copy for one continuation node, using the
+    /// SAME key and composer <see cref="WriteContinuations" /> writes it under. Kept beside it so the
+    /// coverage count cannot disagree with the emitted document.
+    /// </summary>
+    private static bool GreekForNodeIsPresent((string BlockKey, ContinuationCall Call) node)
+    {
+        var call = node.Call;
+        return !string.IsNullOrWhiteSpace(GreekCopy.Compose(
+            node.BlockKey + "|" + (call.GreekKey ?? (call.IsRelayAsk ? "relay" : call.Name)),
+            call.Name, call.SuitsShown, call.PointsMin, call.PointsMax,
+            call.Forcing1Round, call.ForcingToGame));
     }
 
     /// <summary>
@@ -528,6 +643,12 @@ public static class CappellettiDefinitions
         json.WriteString("engineToken", Token(call));
         json.WriteString("role", role);
 
+        // Which modelled positions this node describes, measured by replaying each trigger seat and
+        // requiring the same call with the same annotations there (see AttachTriggerPositionCoverage).
+        json.WriteStartArray("modelledPositions");
+        foreach (var position in e.ModelledPositions) json.WriteStringValue(position);
+        json.WriteEndArray();
+
         // ── Artificial vs natural: computed from what ShowHand published ──
         json.WriteString("denominationBid", e.DenominationBid);
         json.WriteStartArray("suitsShown");
@@ -616,6 +737,17 @@ public static class CappellettiDefinitions
             json.WriteString("auction", cont.Auction);
             json.WriteString("auctionForEngine", cont.AuctionForEngine);
             if (cont.Purpose != null) json.WriteString("purpose", cont.Purpose);
+            // Which modelled position the ENGINE says this seat is in. Null means the block was
+            // measured at a seat the gate does not name, which the coverage assertion reports as
+            // copy that belongs to no position rather than quietly accepting it.
+            if (cont.Position != null) json.WriteString("position", cont.Position);
+            else json.WriteNull("position");
+            if (cont.OtherReachableAuctions.Count > 0)
+            {
+                json.WriteStartArray("otherReachableAuctions");
+                foreach (var other in cont.OtherReachableAuctions) json.WriteStringValue(other);
+                json.WriteEndArray();
+            }
 
             json.WriteStartArray("calls");
             foreach (var call in cont.Calls)
@@ -624,6 +756,10 @@ public static class CappellettiDefinitions
                 json.WriteString("call", call.Name);
                 json.WriteString("engineToken", Token(call.Name));
                 json.WriteString("shows", call.Shows);
+                // True when `shows` is CallDetails.GetCallDescriptions() verbatim; false when it is
+                // this file's statement that the engine published nothing for the call. The coverage
+                // counts below read this, so authored filler can never be counted as engine English.
+                json.WriteBoolean("hasEngineDescription", call.HasEngineDescription);
                 json.WriteBoolean("forcingOneRound", call.Forcing1Round);
                 json.WriteBoolean("forcingToGame", call.ForcingToGame);
                 json.WriteStartArray("suitsShown");
@@ -875,6 +1011,12 @@ public static class CappellettiDefinitions
         public string? Alert;
         public string? Convention;
         public bool HasResponses;
+        /// <summary>
+        /// The modelled positions this overcall node actually describes, measured: a trigger seat
+        /// is listed only when replaying THAT auction offers this call with this call's annotation
+        /// set. Nothing is claimed for a seat the menu was not checked in.
+        /// </summary>
+        public List<string> ModelledPositions = new();
     }
 
     private sealed class ContinuationMeasurement
@@ -887,6 +1029,23 @@ public static class CappellettiDefinitions
         public string AuctionForEngine = "";
         public string? Purpose;
         public List<ContinuationCall> Calls = new();
+
+        /// <summary>
+        /// The name from <see cref="Cappelletti.ModelledPositions"/> that the engine's own gate
+        /// reports for the seat this block was measured at. It is READ BACK from
+        /// <see cref="Cappelletti.PositionOf"/> after replaying the auction, never typed in, so a
+        /// block can only claim a position the gate actually names there. This is the field the
+        /// per-position copy-coverage assertion walks.
+        /// </summary>
+        public string? Position;
+
+        /// <summary>
+        /// Every row of <see cref="Cappelletti.ReachablePositions"/> that the gate classifies as
+        /// this same position, measured by replay. Published so a reader can see which further
+        /// auctions the agreement in this block also governs, without this document having to
+        /// invent copy for each of them.
+        /// </summary>
+        public List<string> OtherReachableAuctions = new();
     }
 
     private sealed class ContinuationCall
@@ -902,6 +1061,13 @@ public static class CappellettiDefinitions
         public List<string> Annotations = new();
         public bool IsRelayAsk;
         public bool IsMinorSuitAsk;
+        /// <summary>
+        /// True when <see cref="Shows"/> is the engine's own per-rule description
+        /// (<c>CallDetails.GetCallDescriptions()</c>) rather than this file's fallback sentence for a
+        /// call that publishes nothing. Carried as a flag so the coverage count can tell engine
+        /// English from authored filler and the two can never be conflated.
+        /// </summary>
+        public bool HasEngineDescription;
         /// <summary>
         /// Set only when the same call NAME carries two different meanings inside one block, so
         /// the Greek copy can tell them apart.  The relay answer is the case: Pass means "hearts"
@@ -966,8 +1132,245 @@ public static class CappellettiDefinitions
         m.Continuations.Add(MeasureMinorAskAnswer(variantId, m));
         m.Continuations.Add(MeasureMajorInviteAnswer(variantId, m));
 
+        // ── 6. The fundamentals the export used to publish no copy for ──────────
+        // One block per position the owner ordered explained, replayed from the ENGINE's own
+        // reachability table rather than from an auction typed in here: the row is found by
+        // asking the gate which rows name this position. Un-bid a position and its row stops
+        // classifying, so its block disappears and the per-position copy assertion reddens.
+        foreach (var position in FundamentalCopyPositions)
+        {
+            var block = MeasureFundamentalPosition(variantId, position);
+            if (block != null) m.Continuations.Add(block);
+        }
+
+        // Which trigger seats the calls[] array above describes, measured per call rather than
+        // assumed: the balancing seat has its own menu and must actually carry the same call with
+        // the same annotations before it is listed as covered.
+        AttachTriggerPositionCoverage(variantId, m);
+
         return m;
     }
+
+    /// <summary>
+    /// The six positions the fundamentals work made bid-able but left without per-call copy. Each
+    /// is now measured like every other continuation: replay the auction, enumerate what the engine
+    /// offers, read the annotations off the call.
+    /// </summary>
+    private static readonly string[] FundamentalCopyPositions =
+    {
+        Cappelletti.PositionPassedHand,
+        Cappelletti.PositionPassedHandAgreementOff,
+        Cappelletti.PositionAdvancerOverInterference,
+        Cappelletti.PositionOvercallerRebidOverInterference,
+        Cappelletti.PositionAdvancerOverTheirRedouble,
+        Cappelletti.PositionDoublerSecondTurn,
+    };
+
+    /// <summary>A block key for a position: the position name with its first letter lower-cased.</summary>
+    private static string BlockKeyForPosition(string position) =>
+        char.ToLowerInvariant(position[0]) + position.Substring(1);
+
+    /// <summary>
+    /// The auction for one reachable row in the variant being measured. Mirrors
+    /// <c>Cappelletti.AuctionOf</c>, which is internal to the engine library; the two variants share
+    /// the position set and differ only in which denomination carries which hand type, exactly as
+    /// that method assumes.
+    /// </summary>
+    private static string RowAuction(
+        (string Auction, string Modified, int Seat, string Hand, string Modifiers) row, string variantId) =>
+        variantId == BiddingIdentifiers.ModifiedCappelletti ? row.Modified : row.Auction;
+
+    private static string RowConventions(
+        (string Auction, string Modified, int Seat, string Hand, string Modifiers) row, string variantId) =>
+        string.IsNullOrEmpty(row.Modifiers) ? variantId : variantId + "," + row.Modifiers;
+
+    /// <summary>The deal <c>Cappelletti.ReachableRowPosition</c> replays a row on: dealer North.</summary>
+    private static string RowDeal(
+        (string Auction, string Modified, int Seat, string Hand, string Modifiers) row) =>
+        DealFor("N", row.Seat, row.Hand);
+
+    /// <summary>
+    /// Which position the engine says a replayed auction is, or null. Read back from the gate, so a
+    /// published position is the gate's answer and not this file's.
+    /// </summary>
+    private static string? MeasuredPosition(string deal, string auction, string conventions)
+    {
+        try
+        {
+            return Cappelletti.PositionOf(PositionFor(deal, Tokenize(auction), conventions));
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Measures one fundamental position by finding its row in the engine's own reachability table.
+    /// Null when the table no longer reaches that position - which is the honest failure, because it
+    /// leaves the position with no call nodes and the coverage assertion reddens on it.
+    /// </summary>
+    private static ContinuationMeasurement? MeasureFundamentalPosition(string variantId, string position)
+    {
+        var rows = Cappelletti.ReachablePositions
+            .Where(r => MeasuredPosition(RowDeal(r), RowAuction(r, variantId), RowConventions(r, variantId)) == position)
+            .ToList();
+        if (rows.Count == 0) return null;
+
+        // The first row in table order is the block; the rest are published as the other auctions
+        // the SAME agreement governs, so the reader sees the breadth without this file inventing a
+        // second copy store for it.
+        var row = rows[0];
+        var auction = RowAuction(row, variantId);
+        var conventions = RowConventions(row, variantId);
+
+        var cont = new ContinuationMeasurement
+        {
+            Key = BlockKeyForPosition(position),
+            Position = position,
+            After = AfterOf(position, auction),
+            Seat = SeatOf(position, row.Seat),
+            Auction = auction,
+            AuctionForEngine = Tokenize(auction),
+            Purpose = PurposeOf(position, conventions),
+        };
+        foreach (var other in rows.Skip(1))
+        {
+            cont.OtherReachableAuctions.Add(
+                RowAuction(other, variantId) + " | seat " + other.Seat +
+                (other.Modifiers.Length == 0 ? "" : " | " + other.Modifiers));
+        }
+
+        var choices = ChoicesFor(RowDeal(row), Tokenize(auction), conventions);
+        foreach (var kv in Ordered(choices))
+        {
+            cont.Calls.Add(MeasureContinuationCall(kv.Value));
+        }
+        return cont;
+    }
+
+    private static string SeatOf(string position, int seat) => position switch
+    {
+        Cappelletti.PositionPassedHand => "passed hand acting as overcaller (balancing seat)",
+        Cappelletti.PositionPassedHandAgreementOff => "passed hand acting as overcaller (balancing seat)",
+        Cappelletti.PositionAdvancerOverInterference => "advancer (partner of the overcaller), contested",
+        Cappelletti.PositionOvercallerRebidOverInterference => "overcaller, contested rebid",
+        Cappelletti.PositionAdvancerOverTheirRedouble => "advancer (partner of our penalty doubler)",
+        Cappelletti.PositionDoublerSecondTurn => "the doubler's second turn",
+        _ => "seat " + seat,
+    };
+
+    private static string AfterOf(string position, string auction) => position switch
+    {
+        Cappelletti.PositionPassedHand => auction + " with " + BiddingIdentifiers.CappellettiAfterPass + " agreed",
+        Cappelletti.PositionPassedHandAgreementOff => auction + " with " + BiddingIdentifiers.CappellettiAfterPass + " NOT agreed",
+        Cappelletti.PositionAdvancerOverInterference => auction + " (their interference over our convention call)",
+        Cappelletti.PositionOvercallerRebidOverInterference => auction + " (their interference over our ask)",
+        Cappelletti.PositionAdvancerOverTheirRedouble => auction + " (their redouble of our penalty double)",
+        Cappelletti.PositionDoublerSecondTurn => auction + " (redoubled 1NT still the contract)",
+        _ => auction,
+    };
+
+    /// <summary>
+    /// The block header. Every clause is assembled from the engine's own explanation constants, so
+    /// this cannot state a meaning the annotations below it do not carry.
+    /// </summary>
+    private static string PurposeOf(string position, string conventions)
+    {
+        switch (position)
+        {
+            case Cappelletti.PositionPassedHand:
+                return $"The PASSED HAND's rungs, reached only because {BiddingIdentifiers.CappellettiAfterPass} " +
+                       $"is agreed. The principled difference from an unpassed hand is the double: it is " +
+                       $"'{UserText.CappellettiAfterPassTakenout}' and the penalty rung " +
+                       $"('{UserText.CappellettiPenalty}') is never offered here, because the opening pass " +
+                       "already denied opening values. The 2-level rungs are the variant's own, split by " +
+                       "treatment exactly as for an unpassed hand.";
+            case Cappelletti.PositionPassedHandAgreementOff:
+                return $"The PASSED HAND with {BiddingIdentifiers.CappellettiAfterPass} NOT agreed - the " +
+                       "default, and what every request that never sends the token gets. This is a modelled " +
+                       "ANSWER and not a gap: the natural/competitive ladder governs, and the engine stamps " +
+                       $"'{UserText.CappellettiAfterPassOff}' on every call it produces here so a reader is " +
+                       "never left to infer which agreement is in force. The calls below are therefore " +
+                       "NATURAL answers, not convention rungs.";
+            case Cappelletti.PositionAdvancerOverInterference:
+                return "The ADVANCER over their interference. Their call does not delete the agreement, so " +
+                       "this is the agreed ladder and not the generic competitive one: " +
+                       $"'{UserText.CappellettiInterferenceTakeout}' (shortness in theirs), " +
+                       $"'{UserText.CappellettiInterferencePass}', a new suit natural 5+ non-forcing, " +
+                       $"'{UserText.CappellettiInterferenceCueAsk}', and '{UserText.CappellettiInterferenceNotrump}'. " +
+                       $"Over their DOUBLE of one of our calls {UserText.CappellettiStaysOn} and " +
+                       $"'{UserText.CappellettiRedoubleValues}'.";
+            case Cappelletti.PositionOvercallerRebidOverInterference:
+                return "The OVERCALLER's rebid over their interference, with partner's relay or ask still " +
+                       "standing. The overcaller NAMES the suit its convention call already promised - six " +
+                       "cards for the one-suited rung, since that rung promised six - so a named suit here " +
+                       "is an answer to the ask, not a fresh overcall.";
+            case Cappelletti.PositionAdvancerOverTheirRedouble:
+                return "The ADVANCER over their REDOUBLE of our penalty double. The artificial rungs are OFF " +
+                       $"here: '{UserText.CappellettiLeaveItIn}', a new suit is " +
+                       $"'{UserText.CappellettiRedoubleRunout}', 2NT is " +
+                       $"'{UserText.CappellettiRedoubleBothMinors}', and the double is " +
+                       $"'{UserText.CappellettiRedoublePenalty}'. No artificial rung meaning is forced onto " +
+                       "a redoubled 1NT, and no ask is registered - their redouble removed the rungs that " +
+                       "would answer one.";
+            case Cappelletti.PositionDoublerSecondTurn:
+                return "The DOUBLER's second turn over a redoubled 1NT. " +
+                       $"'{UserText.CappellettiLeaveItIn}' is what the double was for; a new suit is a " +
+                       $"'{UserText.CappellettiLightEscape}' from a contract this pair may now be too weak to " +
+                       "defend. Nothing artificial: the rungs were never on over a doubled 1NT.";
+            default:
+                return "Modelled Cappelletti position.";
+        }
+    }
+
+    /// <summary>
+    /// Records, for each overcall node, which trigger positions that node really describes. The
+    /// balancing seat is replayed separately and a call is listed there only when the engine offers
+    /// it with an identical annotation set, so the document cannot claim one description covers a
+    /// seat it never checked.
+    /// </summary>
+    private static void AttachTriggerPositionCoverage(string variantId, VariantMeasurement m)
+    {
+        var seats = new (string Position, int Seat, string Auction)[]
+        {
+            (Cappelletti.PositionTriggerDirect, 2, "1NT"),
+            (Cappelletti.PositionTriggerBalancing, 4, "1NT Pass Pass"),
+        };
+        var menus = seats.Select(s => (
+            s.Position,
+            s.Seat,
+            s.Auction,
+            Calls: MenuMap(ChoicesFor(
+                DealFor("N", s.Seat, AdvancerProbeHand), Tokenize(s.Auction), variantId)))).ToList();
+
+        foreach (var kv in m.Overcalls)
+        {
+            foreach (var menu in menus)
+            {
+                // The seat must actually be named this position by the gate, and must offer this
+                // call with this exact annotation set, before the node claims to describe it.
+                if (MeasuredPosition(DealFor("N", menu.Seat, AdvancerProbeHand),
+                        menu.Auction, variantId) != menu.Position) continue;
+                if (!menu.Calls.TryGetValue(kv.Key, out var callSignature)) continue;
+                if (!callSignature.SequenceEqual(kv.Value.Annotations, StringComparer.Ordinal)) continue;
+                kv.Value.ModelledPositions.Add(menu.Position);
+            }
+        }
+    }
+
+    /// <summary>A measured menu as call name -> annotation signature.</summary>
+    private static Dictionary<string, List<string>> MenuMap(PositionCalls choices)
+    {
+        var map = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var kv in choices) map[Display(kv.Key)] = Signature(kv.Value);
+        return map;
+    }
+
+    private static List<string> Signature(CallDetails details) => details.Annotations
+        .Select(a => $"{a.Type}: {a.Text}")
+        .Distinct(StringComparer.Ordinal)
+        .ToList();
 
     private static string RoleOfHandType(string handType) => handType switch
     {
@@ -1207,6 +1610,7 @@ public static class CappellettiDefinitions
             Purpose = PurposeOf(m, overcall),
         };
         var choices = ChoicesFor(DealFor("N", 4, AdvancerProbeHand), Tokenize(auction), variantId);
+        cont.Position = MeasuredPosition(DealFor("N", 4, AdvancerProbeHand), auction, variantId);
         foreach (var kv in Ordered(choices))
         {
             cont.Calls.Add(MeasureContinuationCall(kv.Value));
@@ -1278,6 +1682,7 @@ public static class CappellettiDefinitions
         // MEASURED, not assumed: does the hearts hand answer the relay with Pass?  That is the
         // defining detail of the Modified treatment and it is what decides the Greek copy below.
         var passShowsHearts = byHand.Any(b => b.HandType == "oneLongSuit:hearts" && b.Call == "Pass");
+        cont.Position = MeasuredPosition(DealFor("N", 2, byHand[0].Pbn), auction, variantId);
         foreach (var kv in Ordered(choices))
         {
             var call = MeasureContinuationCall(kv.Value);
@@ -1329,6 +1734,7 @@ public static class CappellettiDefinitions
                       "which is the whole reason the bid is artificial.",
         };
         var choices = ChoicesFor(DealFor("N", 2, OvercallProbeHands[1].Pbn), Tokenize(auction), variantId);
+        cont.Position = MeasuredPosition(DealFor("N", 2, OvercallProbeHands[1].Pbn), auction, variantId);
         foreach (var kv in Ordered(choices))
         {
             cont.Calls.Add(MeasureContinuationCall(kv.Value));
@@ -1352,6 +1758,7 @@ public static class CappellettiDefinitions
                       "round, so this position must always produce a call.",
         };
         var choices = ChoicesFor(DealFor("N", 2, OvercallProbeHands[5].Pbn), auction, variantId);
+        cont.Position = MeasuredPosition(DealFor("N", 2, OvercallProbeHands[5].Pbn), auction, variantId);
         foreach (var kv in Ordered(choices))
         {
             cont.Calls.Add(MeasureContinuationCall(kv.Value));
@@ -1376,6 +1783,7 @@ public static class CappellettiDefinitions
                       "exactly 5-5.",
         };
         var choices = ChoicesFor(DealFor("N", 2, OvercallProbeHands[4].Pbn), auction, variantId);
+        cont.Position = MeasuredPosition(DealFor("N", 2, OvercallProbeHands[4].Pbn), auction, variantId);
         foreach (var kv in Ordered(choices))
         {
             cont.Calls.Add(MeasureContinuationCall(kv.Value));
@@ -1414,6 +1822,7 @@ public static class CappellettiDefinitions
             : (c.SuitsShown.Count > 0
                 ? string.Join(", ", c.SuitsShown.Select(s => $"{shown.Suits[Enum.Parse<Suit>(s)].Shape!.Value.Min}+ {s.ToLowerInvariant()}"))
                 : "no hand requirement: this is the rung that always answers");
+        c.HasEngineDescription = descriptors.Count > 0;
 
         if (shown.IsBalanced == true) c.Shows += " (balanced)";
 
