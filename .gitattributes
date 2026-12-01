@@ -1,0 +1,24 @@
+# LINE ENDINGS ARE PART OF THE PINNED CONTRACT IN THIS REPO.
+#
+# BridgeMindBidding.Api/cappelletti-definitions.json is the generated definitions export, and its
+# SHA-256 is pinned downstream as a capability digest:
+#   * BridgeMind-Play's submodule pin of this commit, and TestBots/Bridge/TestCappellettiDefinitionsAgreement.cs,
+#     which reads the file from disk,
+#   * BridgeMind-Greta's scripts/verifyCappellettiTranscription.mjs arm A3 and
+#     scripts/regenerateCappellettiProjection.mjs, which hash the bytes they read, and the digest
+#     recorded in Greta's src/services/tricksterBid.js and test-fixtures/cappelletti-transcription.json.
+#
+# With the default core.autocrlf=true on Windows a fresh checkout materialised that file with CRLF
+# (218,675 bytes) while the repository stores LF (213,799 bytes). The CONTENT was identical and
+# `git hash-object` agreed, but the file digest was not: the pinned 9e4c544d25ce457c852d122905b2e549d97362f948714d74c5349d2930115520
+# became 401211cc4e8015d4d0a67b1f7de8da7269322211a72ffcd8857629525c9ed5fc on any clean clone or CI
+# runner on Windows. A release digest that depends on the platform's git configuration is not a
+# digest, so the checkout direction is pinned here instead of the digest being re-pinned to the
+# Windows form (which would bake a platform-dependent value into the release).
+#
+# Every JSON blob in this repository is already stored with LF (verified: 4 tracked .json files, 0
+# containing a carriage return), so these rules renormalise nothing and cannot produce a phantom
+# modification; they only stop checkout from converting.
+*.json  text eol=lf
+*.pbn   text eol=lf
+*.md    text eol=lf
