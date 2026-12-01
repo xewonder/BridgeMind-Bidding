@@ -9,6 +9,14 @@
     "goldenCopy": "BridgeMindBidding.Api/cappelletti-definitions.json",
     "regenerate": "set BRIDGEMIND_REGENERATE_DEFINITIONS=1 && dotnet test Bridgit.sln --filter FullyQualifiedName~CappellettiDefinitionsExportTests",
     "handWritten": false,
+    "additiveChangesSinceSchemaVersion1": [
+      "trigger.engineConditions is now Cappelletti.TriggerConditions verbatim - the descriptive conditions the gate is documented against. The previous hand-written list named 'ps.RoleRound == 1' and '!ps.RightHandOpponent.Doubled'; the gate now reads ps.BiddingState.Contract.Risk, because only our own side may double the opponents' contract and the RHO test was unreachable.",
+      "trigger.triggersOn / trigger.doesNotTriggerOn - the explicit trigger scope, engine-sourced.",
+      "trigger.nearMissGapsStampedOnTheCall / stampPrefix / readableThrough / onTheWireThrough - the positions where the engine now names the gap on the call itself.",
+      "trigger.probedPositions[] gained reason and nearMissGap, and five new probed positions (a 2NT opening, a 1NT overcall, a redoubled 1NT twice, and interference over our overcall).",
+      "variants[].registry gained supportDerivedFrom, reportedGapSource and reportedGapCount.",
+      "unsupported.cappellettiFamily gained source, reportedGapCount, stampedGaps, scopeGaps, continuationGaps and their meanings, and its support value is now derived from Cappelletti.ReportedGaps rather than declared."
+    ],
     "method": "Every structural field is measured from the engine: roles by probing nine archetypal overcaller hands through BridgeBidding.BridgeBidder.SuggestBid and inverting the result; shown suits and strength from CallDetails.ShowHand(); forcing from CallProperties; English explanation text from the CallAnnotation list the engine attaches to each call; responses and continuations by replaying real auctions and enumerating the PositionCalls the engine offers; registry values (support, selectable, aliases, incompatibleWith, unsupportedContinuations) read from BiddingIdentifiers, and the Precision gap list from PrecisionClub.ReportedGaps. The only authored content is the Greek copy, which is flagged as new and un-reviewed."
   },
   "variantDiscriminator": {
@@ -100,6 +108,9 @@
         ],
         "selectable": true,
         "support": "partial",
+        "supportDerivedFrom": "BridgeBidding.Cappelletti.ReportedGaps - Full when the engine reports zero gaps, Partial when it reports any. Derived, not declared.",
+        "reportedGapSource": "BridgeBidding.Cappelletti.ReportedGaps",
+        "reportedGapCount": 5,
         "incompatibleWith": [
           "ModifiedCappelletti"
         ],
@@ -112,93 +123,183 @@
         ]
       },
       "trigger": {
-        "description": "An opponent has OPENED 1NT, 1NT is still the contract, and this seat is making its FIRST non-pass call as the overcaller - direct seat or balancing seat, unpassed hand. Outside that position the natural overcall ladder applies unchanged.",
+        "description": "An opponent has OPENED 1NT, 1NT is still the contract, it is still the opponents' contract, it has not been doubled or redoubled, and this seat is making its FIRST non-pass call as the overcaller - direct seat or balancing seat, unpassed hand. Outside that position nothing in this document applies and the natural overcall structure is used unchanged.",
         "engineConditions": [
-          "ps.PairState.Conventions.PlaysCappellettiFamily",
-          "ps.Role == PositionRole.Overcaller",
-          "ps.RoleRound == 1",
-          "ps.BiddingState.OpeningBid equals 1NT",
-          "ps.IsOpponentsContract",
-          "ps.BiddingState.Contract.Bid equals 1NT",
-          "!ps.RightHandOpponent.Doubled"
+          "ps.PairState.Conventions.PlaysCappellettiFamily - the partnership configured Cappelletti or ModifiedCappelletti",
+          "ps.Role == PositionRole.Overcaller - an opponent made the opening bid",
+          "ps.BiddingState.OpeningBid equals 1NT - the OPENING BID of the auction, not an overcall",
+          "ps.IsOpponentsContract - 1NT belongs to the opponents",
+          "ps.BiddingState.Contract.Bid equals 1NT - 1NT is still the contract",
+          "ps.BiddingState.Contract.Risk == Risk.Undoubled - the 1NT has not been doubled or redoubled",
+          "the seat has made no non-pass call yet - its first non-pass call, direct or balancing seat"
         ],
+        "triggersOn": [
+          "an opponent's 1NT OPENING bid, in the direct seat (e.g. 1NT)",
+          "an opponent's 1NT OPENING bid, in the balancing seat by an unpassed hand (e.g. 1NT Pass Pass)"
+        ],
+        "doesNotTriggerOn": [
+          "an opponent's 1NT OVERCALL - only an opening 1NT is a trigger",
+          "a 2NT opening, a strong-club (1C) opening, or any opening other than 1NT",
+          "a 1NT opening that has been doubled or redoubled",
+          "a passed hand, including a passed hand in the balancing seat",
+          "the overcaller's second or later call",
+          "any auction in which 1NT is no longer the contract, or is our own contract",
+          "any seat other than the overcaller's - partner's calls are the ADVANCE structure, not the trigger"
+        ],
+        "evaluatedBy": "BridgeBidding.Cappelletti.EvaluateTrigger",
+        "appliesAt": "BridgeBidding.Cappelletti.AppliesAt - true when the call IS a Cappelletti agreement",
+        "nearMissGapsStampedOnTheCall": [
+          "a passed hand: the trigger requires the seat's first non-pass call, so a hand that opened with Pass falls through to the natural overcall ladder",
+          "any opponent interference over our Cappelletti bid other than a Pass",
+          "Cappelletti over a 1NT opening that has been doubled or redoubled"
+        ],
+        "stampPrefix": "Unsupported Cappelletti position",
+        "readableThrough": "BridgeBidding.Cappelletti.GapNameOf(CallDetails)",
+        "onTheWireThrough": "POST /suggest-bid with {\"explain\": true} -> explain.conventions[].gap / nearMissGap / supported, and explain.caveats",
         "probedPositions": [
           {
             "label": "direct seat, dealer North",
             "dealer": "N",
             "auction": "1NT",
             "seat": "East",
-            "cappellettiApplies": true
+            "cappellettiApplies": true,
+            "reason": "inside the Cappelletti trigger scope",
+            "nearMissGap": null
           },
           {
             "label": "direct seat, dealer East",
             "dealer": "E",
             "auction": "1NT",
             "seat": "South",
-            "cappellettiApplies": true
+            "cappellettiApplies": true,
+            "reason": "inside the Cappelletti trigger scope",
+            "nearMissGap": null
           },
           {
             "label": "direct seat, dealer South",
             "dealer": "S",
             "auction": "1NT",
             "seat": "West",
-            "cappellettiApplies": true
+            "cappellettiApplies": true,
+            "reason": "inside the Cappelletti trigger scope",
+            "nearMissGap": null
           },
           {
             "label": "direct seat, dealer West",
             "dealer": "W",
             "auction": "1NT",
             "seat": "North",
-            "cappellettiApplies": true
+            "cappellettiApplies": true,
+            "reason": "inside the Cappelletti trigger scope",
+            "nearMissGap": null
           },
           {
             "label": "balancing seat",
             "dealer": "N",
             "auction": "1NT Pass Pass",
             "seat": "West",
-            "cappellettiApplies": true
+            "cappellettiApplies": true,
+            "reason": "inside the Cappelletti trigger scope",
+            "nearMissGap": null
           },
           {
             "label": "passed hand: opened with Pass, RoleRound is 2",
             "dealer": "W",
             "auction": "Pass 1NT Pass Pass",
             "seat": "West",
-            "cappellettiApplies": false
+            "cappellettiApplies": false,
+            "reason": "a passed hand: the trigger requires the seat's first non-pass call, so a hand that opened with Pass falls through to the natural overcall ladder",
+            "nearMissGap": "a passed hand: the trigger requires the seat's first non-pass call, so a hand that opened with Pass falls through to the natural overcall ladder"
           },
           {
             "label": "opponent opened 1H, not 1NT",
             "dealer": "N",
             "auction": "1H",
             "seat": "East",
-            "cappellettiApplies": false
+            "cappellettiApplies": false,
+            "reason": "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger",
+            "nearMissGap": null
           },
           {
             "label": "opponent opened 1C, not 1NT",
             "dealer": "N",
             "auction": "1C",
             "seat": "East",
-            "cappellettiApplies": false
+            "cappellettiApplies": false,
+            "reason": "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger",
+            "nearMissGap": null
+          },
+          {
+            "label": "opponent opened 2NT, not 1NT",
+            "dealer": "N",
+            "auction": "2NT",
+            "seat": "East",
+            "cappellettiApplies": false,
+            "reason": "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger",
+            "nearMissGap": null
+          },
+          {
+            "label": "the opponents' 1NT is an OVERCALL of our opening, not an opening",
+            "dealer": "N",
+            "auction": "1D Pass 1NT",
+            "seat": "West",
+            "cappellettiApplies": false,
+            "reason": "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger",
+            "nearMissGap": null
           },
           {
             "label": "1NT is no longer the contract: they transferred",
             "dealer": "N",
             "auction": "1NT Pass 2H",
             "seat": "East",
-            "cappellettiApplies": false
+            "cappellettiApplies": false,
+            "reason": "1NT is no longer the contract",
+            "nearMissGap": null
           },
           {
             "label": "overcaller's second call, not the first",
             "dealer": "N",
             "auction": "1NT Pass Pass 2C Pass Pass",
             "seat": "East",
-            "cappellettiApplies": false
+            "cappellettiApplies": false,
+            "reason": "this seat is not the overcaller",
+            "nearMissGap": null
           },
           {
             "label": "our side opened: 1NT is our contract",
             "dealer": "N",
             "auction": "1NT Pass",
             "seat": "North",
-            "cappellettiApplies": false
+            "cappellettiApplies": false,
+            "reason": "this seat is not the overcaller",
+            "nearMissGap": null
+          },
+          {
+            "label": "the opponents redoubled our penalty double",
+            "dealer": "N",
+            "auction": "1NT X Pass Pass XX",
+            "seat": "East",
+            "cappellettiApplies": false,
+            "reason": "Cappelletti over a 1NT opening that has been doubled or redoubled",
+            "nearMissGap": "Cappelletti over a 1NT opening that has been doubled or redoubled"
+          },
+          {
+            "label": "advancer facing a redouble of the penalty double",
+            "dealer": "N",
+            "auction": "1NT X XX",
+            "seat": "West",
+            "cappellettiApplies": false,
+            "reason": "this seat is not the overcaller",
+            "nearMissGap": null
+          },
+          {
+            "label": "an opponent bid over our artificial overcall",
+            "dealer": "N",
+            "auction": "1NT 2C 2D",
+            "seat": "West",
+            "cappellettiApplies": false,
+            "reason": "this seat is not the overcaller",
+            "nearMissGap": null
           }
         ],
         "reachedByProbe": "The trigger fires in both the direct and the balancing seat, and does not fire for a passed hand, over a suit opening, over a 1NT that is no longer the contract, or on the overcaller's second call."
@@ -2311,6 +2412,9 @@
         "aliases": [],
         "selectable": true,
         "support": "partial",
+        "supportDerivedFrom": "BridgeBidding.Cappelletti.ReportedGaps - Full when the engine reports zero gaps, Partial when it reports any. Derived, not declared.",
+        "reportedGapSource": "BridgeBidding.Cappelletti.ReportedGaps",
+        "reportedGapCount": 5,
         "incompatibleWith": [
           "Cappelletti"
         ],
@@ -2323,93 +2427,183 @@
         ]
       },
       "trigger": {
-        "description": "An opponent has OPENED 1NT, 1NT is still the contract, and this seat is making its FIRST non-pass call as the overcaller - direct seat or balancing seat, unpassed hand. Outside that position the natural overcall ladder applies unchanged.",
+        "description": "An opponent has OPENED 1NT, 1NT is still the contract, it is still the opponents' contract, it has not been doubled or redoubled, and this seat is making its FIRST non-pass call as the overcaller - direct seat or balancing seat, unpassed hand. Outside that position nothing in this document applies and the natural overcall structure is used unchanged.",
         "engineConditions": [
-          "ps.PairState.Conventions.PlaysCappellettiFamily",
-          "ps.Role == PositionRole.Overcaller",
-          "ps.RoleRound == 1",
-          "ps.BiddingState.OpeningBid equals 1NT",
-          "ps.IsOpponentsContract",
-          "ps.BiddingState.Contract.Bid equals 1NT",
-          "!ps.RightHandOpponent.Doubled"
+          "ps.PairState.Conventions.PlaysCappellettiFamily - the partnership configured Cappelletti or ModifiedCappelletti",
+          "ps.Role == PositionRole.Overcaller - an opponent made the opening bid",
+          "ps.BiddingState.OpeningBid equals 1NT - the OPENING BID of the auction, not an overcall",
+          "ps.IsOpponentsContract - 1NT belongs to the opponents",
+          "ps.BiddingState.Contract.Bid equals 1NT - 1NT is still the contract",
+          "ps.BiddingState.Contract.Risk == Risk.Undoubled - the 1NT has not been doubled or redoubled",
+          "the seat has made no non-pass call yet - its first non-pass call, direct or balancing seat"
         ],
+        "triggersOn": [
+          "an opponent's 1NT OPENING bid, in the direct seat (e.g. 1NT)",
+          "an opponent's 1NT OPENING bid, in the balancing seat by an unpassed hand (e.g. 1NT Pass Pass)"
+        ],
+        "doesNotTriggerOn": [
+          "an opponent's 1NT OVERCALL - only an opening 1NT is a trigger",
+          "a 2NT opening, a strong-club (1C) opening, or any opening other than 1NT",
+          "a 1NT opening that has been doubled or redoubled",
+          "a passed hand, including a passed hand in the balancing seat",
+          "the overcaller's second or later call",
+          "any auction in which 1NT is no longer the contract, or is our own contract",
+          "any seat other than the overcaller's - partner's calls are the ADVANCE structure, not the trigger"
+        ],
+        "evaluatedBy": "BridgeBidding.Cappelletti.EvaluateTrigger",
+        "appliesAt": "BridgeBidding.Cappelletti.AppliesAt - true when the call IS a Cappelletti agreement",
+        "nearMissGapsStampedOnTheCall": [
+          "a passed hand: the trigger requires the seat's first non-pass call, so a hand that opened with Pass falls through to the natural overcall ladder",
+          "any opponent interference over our Cappelletti bid other than a Pass",
+          "Cappelletti over a 1NT opening that has been doubled or redoubled"
+        ],
+        "stampPrefix": "Unsupported Cappelletti position",
+        "readableThrough": "BridgeBidding.Cappelletti.GapNameOf(CallDetails)",
+        "onTheWireThrough": "POST /suggest-bid with {\"explain\": true} -> explain.conventions[].gap / nearMissGap / supported, and explain.caveats",
         "probedPositions": [
           {
             "label": "direct seat, dealer North",
             "dealer": "N",
             "auction": "1NT",
             "seat": "East",
-            "cappellettiApplies": true
+            "cappellettiApplies": true,
+            "reason": "inside the Cappelletti trigger scope",
+            "nearMissGap": null
           },
           {
             "label": "direct seat, dealer East",
             "dealer": "E",
             "auction": "1NT",
             "seat": "South",
-            "cappellettiApplies": true
+            "cappellettiApplies": true,
+            "reason": "inside the Cappelletti trigger scope",
+            "nearMissGap": null
           },
           {
             "label": "direct seat, dealer South",
             "dealer": "S",
             "auction": "1NT",
             "seat": "West",
-            "cappellettiApplies": true
+            "cappellettiApplies": true,
+            "reason": "inside the Cappelletti trigger scope",
+            "nearMissGap": null
           },
           {
             "label": "direct seat, dealer West",
             "dealer": "W",
             "auction": "1NT",
             "seat": "North",
-            "cappellettiApplies": true
+            "cappellettiApplies": true,
+            "reason": "inside the Cappelletti trigger scope",
+            "nearMissGap": null
           },
           {
             "label": "balancing seat",
             "dealer": "N",
             "auction": "1NT Pass Pass",
             "seat": "West",
-            "cappellettiApplies": true
+            "cappellettiApplies": true,
+            "reason": "inside the Cappelletti trigger scope",
+            "nearMissGap": null
           },
           {
             "label": "passed hand: opened with Pass, RoleRound is 2",
             "dealer": "W",
             "auction": "Pass 1NT Pass Pass",
             "seat": "West",
-            "cappellettiApplies": false
+            "cappellettiApplies": false,
+            "reason": "a passed hand: the trigger requires the seat's first non-pass call, so a hand that opened with Pass falls through to the natural overcall ladder",
+            "nearMissGap": "a passed hand: the trigger requires the seat's first non-pass call, so a hand that opened with Pass falls through to the natural overcall ladder"
           },
           {
             "label": "opponent opened 1H, not 1NT",
             "dealer": "N",
             "auction": "1H",
             "seat": "East",
-            "cappellettiApplies": false
+            "cappellettiApplies": false,
+            "reason": "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger",
+            "nearMissGap": null
           },
           {
             "label": "opponent opened 1C, not 1NT",
             "dealer": "N",
             "auction": "1C",
             "seat": "East",
-            "cappellettiApplies": false
+            "cappellettiApplies": false,
+            "reason": "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger",
+            "nearMissGap": null
+          },
+          {
+            "label": "opponent opened 2NT, not 1NT",
+            "dealer": "N",
+            "auction": "2NT",
+            "seat": "East",
+            "cappellettiApplies": false,
+            "reason": "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger",
+            "nearMissGap": null
+          },
+          {
+            "label": "the opponents' 1NT is an OVERCALL of our opening, not an opening",
+            "dealer": "N",
+            "auction": "1D Pass 1NT",
+            "seat": "West",
+            "cappellettiApplies": false,
+            "reason": "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger",
+            "nearMissGap": null
           },
           {
             "label": "1NT is no longer the contract: they transferred",
             "dealer": "N",
             "auction": "1NT Pass 2H",
             "seat": "East",
-            "cappellettiApplies": false
+            "cappellettiApplies": false,
+            "reason": "1NT is no longer the contract",
+            "nearMissGap": null
           },
           {
             "label": "overcaller's second call, not the first",
             "dealer": "N",
             "auction": "1NT Pass Pass 2C Pass Pass",
             "seat": "East",
-            "cappellettiApplies": false
+            "cappellettiApplies": false,
+            "reason": "this seat is not the overcaller",
+            "nearMissGap": null
           },
           {
             "label": "our side opened: 1NT is our contract",
             "dealer": "N",
             "auction": "1NT Pass",
             "seat": "North",
-            "cappellettiApplies": false
+            "cappellettiApplies": false,
+            "reason": "this seat is not the overcaller",
+            "nearMissGap": null
+          },
+          {
+            "label": "the opponents redoubled our penalty double",
+            "dealer": "N",
+            "auction": "1NT X Pass Pass XX",
+            "seat": "East",
+            "cappellettiApplies": false,
+            "reason": "Cappelletti over a 1NT opening that has been doubled or redoubled",
+            "nearMissGap": "Cappelletti over a 1NT opening that has been doubled or redoubled"
+          },
+          {
+            "label": "advancer facing a redouble of the penalty double",
+            "dealer": "N",
+            "auction": "1NT X XX",
+            "seat": "West",
+            "cappellettiApplies": false,
+            "reason": "this seat is not the overcaller",
+            "nearMissGap": null
+          },
+          {
+            "label": "an opponent bid over our artificial overcall",
+            "dealer": "N",
+            "auction": "1NT 2C 2D",
+            "seat": "West",
+            "cappellettiApplies": false,
+            "reason": "this seat is not the overcaller",
+            "nearMissGap": null
           }
         ],
         "reachedByProbe": "The trigger fires in both the direct and the balancing seat, and does not fire for a passed hand, over a suit opening, over a 1NT that is no longer the contract, or on the overcaller's second call."
@@ -4455,14 +4649,31 @@
   "unsupported": {
     "cappellettiFamily": {
       "support": "partial",
-      "meaning": "'partial' does NOT mean unselectable. Every position still returns a legal call; the positions listed below fall through to the generic competitive ladder and must not be presented to a user as part of the convention.",
+      "supportDerivedFrom": "BridgeBidding.Cappelletti.ReportedGaps: Full when the engine reports zero gaps, Partial when it reports any. Not a constant - empty the array by actually implementing the positions and this value changes by itself.",
+      "source": "BridgeBidding.Cappelletti.ReportedGaps - the same array the registry publishes through BiddingIdentifiers.UnsupportedContinuationsForConvention",
+      "meaning": "'partial' does NOT mean unselectable. Every position still returns a legal call; the positions listed below fall through to the generic competitive ladder and must not be presented to a user as part of the convention. Since this document was first published the engine also STAMPS the gap name onto the call it returns in those positions, readable through Cappelletti.GapNameOf and on the wire through POST /suggest-bid {\"explain\": true}.",
       "gaps": [
         "a passed hand: the trigger requires the seat's first non-pass call, so a hand that opened with Pass falls through to the natural overcall ladder",
         "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger",
         "any opponent interference over our Cappelletti bid other than a Pass",
         "Lebensohl-style distinctions, a 3-level ask after the both-majors bid, slam exploration after a Cappelletti overcall, and a run-out by a strong advancer",
         "Cappelletti over a 1NT opening that has been doubled or redoubled"
-      ]
+      ],
+      "reportedGapCount": 5,
+      "stampedGaps": [
+        "a passed hand: the trigger requires the seat's first non-pass call, so a hand that opened with Pass falls through to the natural overcall ladder",
+        "any opponent interference over our Cappelletti bid other than a Pass",
+        "Cappelletti over a 1NT opening that has been doubled or redoubled"
+      ],
+      "scopeGaps": [
+        "Cappelletti over an opponent's 1NT overcall, or over a 2NT or strong-club opening: only a 1NT opening bid is a trigger"
+      ],
+      "continuationGaps": [
+        "Lebensohl-style distinctions, a 3-level ask after the both-majors bid, slam exploration after a Cappelletti overcall, and a run-out by a strong advancer"
+      ],
+      "stampedGapsMeaning": "The gaps the engine can stamp onto a call, i.e. exactly the set Cappelletti.GapNameOf can return. Each is produced by a reachable position and pinned by test.",
+      "scopeGapsMeaning": "Trigger-scope statements reported by Cappelletti.EvaluateTrigger as the reason a position is outside the agreement. Deliberately NOT stamped on the call.",
+      "continuationGapsMeaning": "Unimplemented continuations of an otherwise applicable agreement. Published so no consumer describes them as part of the treatment; never claimed by an annotation."
     },
     "precisionClubSystem": {
       "support": "partial",

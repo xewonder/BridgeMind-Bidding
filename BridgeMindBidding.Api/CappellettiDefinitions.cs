@@ -128,6 +128,17 @@ public static class CappellettiDefinitions
             "set BRIDGEMIND_REGENERATE_DEFINITIONS=1 && dotnet test Bridgit.sln " +
             "--filter FullyQualifiedName~CappellettiDefinitionsExportTests");
         json.WriteBoolean("handWritten", false);
+        // schemaVersion is bumped only on a BREAKING change to the document shape, so it stays at
+        // 1: everything added since the first publication is additive.  The one field whose VALUES
+        // changed is named here so a consumer pinning the old text can find it without diffing.
+        json.WriteStartArray("additiveChangesSinceSchemaVersion1");
+        json.WriteStringValue("trigger.engineConditions is now Cappelletti.TriggerConditions verbatim - the descriptive conditions the gate is documented against. The previous hand-written list named 'ps.RoleRound == 1' and '!ps.RightHandOpponent.Doubled'; the gate now reads ps.BiddingState.Contract.Risk, because only our own side may double the opponents' contract and the RHO test was unreachable.");
+        json.WriteStringValue("trigger.triggersOn / trigger.doesNotTriggerOn - the explicit trigger scope, engine-sourced.");
+        json.WriteStringValue("trigger.nearMissGapsStampedOnTheCall / stampPrefix / readableThrough / onTheWireThrough - the positions where the engine now names the gap on the call itself.");
+        json.WriteStringValue("trigger.probedPositions[] gained reason and nearMissGap, and five new probed positions (a 2NT opening, a 1NT overcall, a redoubled 1NT twice, and interference over our overcall).");
+        json.WriteStringValue("variants[].registry gained supportDerivedFrom, reportedGapSource and reportedGapCount.");
+        json.WriteStringValue("unsupported.cappellettiFamily gained source, reportedGapCount, stampedGaps, scopeGaps, continuationGaps and their meanings, and its support value is now derived from Cappelletti.ReportedGaps rather than declared.");
+        json.WriteEndArray();
         json.WriteString("method",
             "Every structural field is measured from the engine: roles by probing nine archetypal " +
             "overcaller hands through BridgeBidding.BridgeBidder.SuggestBid and inverting the result; " +
@@ -272,6 +283,12 @@ public static class CappellettiDefinitions
         json.WriteBoolean("selectable", SelectableForConvention(id));
         json.WriteString("support",
             BiddingIdentifiers.SupportForConvention(id).ToString().ToLowerInvariant());
+        json.WriteString("supportDerivedFrom",
+            "BridgeBidding.Cappelletti.ReportedGaps - Full when the engine reports zero gaps, Partial " +
+            "when it reports any. Derived, not declared.");
+        json.WriteString("reportedGapSource", "BridgeBidding.Cappelletti.ReportedGaps");
+        json.WriteNumber("reportedGapCount",
+            BiddingIdentifiers.UnsupportedContinuationsForConvention(id).Length);
         json.WriteStartArray("incompatibleWith");
         foreach (var other in BiddingIdentifiers.IncompatibleWith(id)) json.WriteStringValue(other);
         json.WriteEndArray();
@@ -321,25 +338,41 @@ public static class CappellettiDefinitions
     {
         json.WriteStartObject("trigger");
         json.WriteString("description",
-            "An opponent has OPENED 1NT, 1NT is still the contract, and this seat is making its FIRST " +
-            "non-pass call as the overcaller - direct seat or balancing seat, unpassed hand. Outside that " +
-            "position the natural overcall ladder applies unchanged.");
+            "An opponent has OPENED 1NT, 1NT is still the contract, it is still the opponents' contract, " +
+            "it has not been doubled or redoubled, and this seat is making its FIRST non-pass call as the " +
+            "overcaller - direct seat or balancing seat, unpassed hand. Outside that position nothing in " +
+            "this document applies and the natural overcall structure is used unchanged.");
 
+        // ENGINE-SOURCED, not a hand-kept list.  These are the same arrays
+        // Cappelletti.EvaluateTrigger is documented against and BiddingIdentifiers publishes
+        // through TriggerScopeForConvention, so this document cannot state a scope the gate does
+        // not enforce.  A mutation plant reddens if the arrays are replaced with literals here.
         json.WriteStartArray("engineConditions");
-        foreach (var condition in new[]
-        {
-            "ps.PairState.Conventions.PlaysCappellettiFamily",
-            "ps.Role == PositionRole.Overcaller",
-            "ps.RoleRound == 1",
-            "ps.BiddingState.OpeningBid equals 1NT",
-            "ps.IsOpponentsContract",
-            "ps.BiddingState.Contract.Bid equals 1NT",
-            "!ps.RightHandOpponent.Doubled",
-        })
-        {
-            json.WriteStringValue(condition);
-        }
+        foreach (var condition in Cappelletti.TriggerConditions) json.WriteStringValue(condition);
         json.WriteEndArray();
+
+        json.WriteStartArray("triggersOn");
+        foreach (var t in Cappelletti.TriggersOn) json.WriteStringValue(t);
+        json.WriteEndArray();
+
+        json.WriteStartArray("doesNotTriggerOn");
+        foreach (var t in Cappelletti.DoesNotTriggerOn) json.WriteStringValue(t);
+        json.WriteEndArray();
+
+        json.WriteString("evaluatedBy", "BridgeBidding.Cappelletti.EvaluateTrigger");
+        json.WriteString("appliesAt", "BridgeBidding.Cappelletti.AppliesAt - true when the call IS a Cappelletti agreement");
+
+        // The near-miss set: auctions that LOOK like Cappelletti but are outside the trigger
+        // scope.  In exactly these positions the engine stamps the named gap onto the call it
+        // returns, so a consumer can tell a natural answer from an agreement.  Everywhere else
+        // (a 1H opening, say) nothing is stamped, because a Cappelletti caveat on every overcall
+        // would be noise that hides the caveats that matter.
+        json.WriteStartArray("nearMissGapsStampedOnTheCall");
+        foreach (var gap in Cappelletti.StampedGaps) json.WriteStringValue(gap);
+        json.WriteEndArray();
+        json.WriteString("stampPrefix", UserText.CappellettiUnsupported);
+        json.WriteString("readableThrough", "BridgeBidding.Cappelletti.GapNameOf(CallDetails)");
+        json.WriteString("onTheWireThrough", "POST /suggest-bid with {\"explain\": true} -> explain.conventions[].gap / nearMissGap / supported, and explain.caveats");
 
         json.WriteStartArray("probedPositions");
         foreach (var probe in m.TriggerProbes)
@@ -350,6 +383,9 @@ public static class CappellettiDefinitions
             json.WriteString("auction", probe.Auction);
             json.WriteString("seat", probe.Seat);
             json.WriteBoolean("cappellettiApplies", probe.Applies);
+            json.WriteString("reason", probe.Reason);
+            if (probe.NearMissGap != null) json.WriteString("nearMissGap", probe.NearMissGap);
+            else json.WriteNull("nearMissGap");
             json.WriteEndObject();
         }
         json.WriteEndArray();
@@ -515,16 +551,48 @@ public static class CappellettiDefinitions
         json.WriteStartObject("cappellettiFamily");
         json.WriteString("support",
             BiddingIdentifiers.SupportForConvention(BiddingIdentifiers.Cappelletti).ToString().ToLowerInvariant());
+        json.WriteString("supportDerivedFrom",
+            "BridgeBidding.Cappelletti.ReportedGaps: Full when the engine reports zero gaps, Partial when " +
+            "it reports any. Not a constant - empty the array by actually implementing the positions and " +
+            "this value changes by itself.");
+        json.WriteString("source",
+            "BridgeBidding.Cappelletti.ReportedGaps - the same array the registry publishes through " +
+            "BiddingIdentifiers.UnsupportedContinuationsForConvention");
         json.WriteString("meaning",
             "'partial' does NOT mean unselectable. Every position still returns a legal call; the positions " +
             "listed below fall through to the generic competitive ladder and must not be presented to a " +
-            "user as part of the convention.");
+            "user as part of the convention. Since this document was first published the engine also STAMPS " +
+            "the gap name onto the call it returns in those positions, readable through " +
+            "Cappelletti.GapNameOf and on the wire through POST /suggest-bid {\"explain\": true}.");
         json.WriteStartArray("gaps");
         foreach (var gap in BiddingIdentifiers.UnsupportedContinuationsForConvention(BiddingIdentifiers.Cappelletti))
         {
             json.WriteStringValue(gap);
         }
         json.WriteEndArray();
+        json.WriteNumber("reportedGapCount", Cappelletti.ReportedGaps.Length);
+
+        // The classification tells a consumer what it can DO with each name: a stamped gap can be
+        // read back off a suggested call, a scope gap explains why the convention never fired, and
+        // a continuation gap names an agreement this build does not bid at all.
+        json.WriteStartArray("stampedGaps");
+        foreach (var gap in Cappelletti.StampedGaps) json.WriteStringValue(gap);
+        json.WriteEndArray();
+        json.WriteStartArray("scopeGaps");
+        foreach (var gap in Cappelletti.ScopeGaps) json.WriteStringValue(gap);
+        json.WriteEndArray();
+        json.WriteStartArray("continuationGaps");
+        foreach (var gap in Cappelletti.ContinuationGaps) json.WriteStringValue(gap);
+        json.WriteEndArray();
+        json.WriteString("stampedGapsMeaning",
+            "The gaps the engine can stamp onto a call, i.e. exactly the set Cappelletti.GapNameOf can " +
+            "return. Each is produced by a reachable position and pinned by test.");
+        json.WriteString("scopeGapsMeaning",
+            "Trigger-scope statements reported by Cappelletti.EvaluateTrigger as the reason a position is " +
+            "outside the agreement. Deliberately NOT stamped on the call.");
+        json.WriteString("continuationGapsMeaning",
+            "Unimplemented continuations of an otherwise applicable agreement. Published so no consumer " +
+            "describes them as part of the treatment; never claimed by an annotation.");
         json.WriteEndObject();
 
         // Included so this document is self-describing about the sibling system that shares the
@@ -660,7 +728,9 @@ public static class CappellettiDefinitions
 
     private sealed record ProbeResult(string HandType, string Pbn, string Role, string Call);
 
-    private sealed record TriggerProbe(string Label, string Dealer, string Seat, string Auction, bool Applies);
+    private sealed record TriggerProbe(
+        string Label, string Dealer, string Seat, string Auction, bool Applies,
+        string Reason, string? NearMissGap);
 
     private sealed class OvercallMeasurement
     {
@@ -872,8 +942,13 @@ public static class CappellettiDefinitions
     /// The published minimum length that counts as a promise rather than as a trim bound.
     /// Three is the floor: the balanced constraint publishes 2-5 in every suit (a bound, not a
     /// promise), while every genuine suit promise in this family is 3+ or longer.
+    ///
+    /// INTERNAL, not private, because the POST /suggest-bid explain capability derives
+    /// artificial-vs-natural from the same distinction and must not be allowed to use a different
+    /// floor: two floors would mean the wire and the authoritative document disagree about whether
+    /// a Modified Cappelletti 2D promises diamonds.
     /// </summary>
-    private const int PromisedLengthFloor = 3;
+    internal const int PromisedLengthFloor = 3;
 
     private static string NaturalnessOf(OvercallMeasurement e, string? role)
     {
@@ -933,6 +1008,8 @@ public static class CappellettiDefinitions
 
     private static List<TriggerProbe> ProbeTriggerPositions(string variantId)
     {
+        // Labels are load-bearing: CappellettiDefinitionsExportTests selects the passed-hand and
+        // the balancing-seat probes by substring, so neither phrase may appear in any other label.
         var probes = new (string Label, string Dealer, int Seat, string Auction)[]
         {
             ("direct seat, dealer North", "N", 2, "1NT"),
@@ -943,27 +1020,33 @@ public static class CappellettiDefinitions
             ("passed hand: opened with Pass, RoleRound is 2", "W", 1, "Pass 1NT Pass Pass"),
             ("opponent opened 1H, not 1NT", "N", 2, "1H"),
             ("opponent opened 1C, not 1NT", "N", 2, "1C"),
+            ("opponent opened 2NT, not 1NT", "N", 2, "2NT"),
+            ("the opponents' 1NT is an OVERCALL of our opening, not an opening", "N", 4, "1D Pass 1NT"),
             ("1NT is no longer the contract: they transferred", "N", 2, "1NT Pass 2H"),
             ("overcaller's second call, not the first", "N", 2, "1NT Pass Pass 2C Pass Pass"),
             ("our side opened: 1NT is our contract", "N", 1, "1NT Pass"),
+            ("the opponents redoubled our penalty double", "N", 2, "1NT X Pass Pass XX"),
+            ("advancer facing a redouble of the penalty double", "N", 4, "1NT X XX"),
+            ("an opponent bid over our artificial overcall", "N", 4, "1NT 2C 2D"),
         };
 
         var result = new List<TriggerProbe>();
         foreach (var (label, dealer, seat, auction) in probes)
         {
-            bool applies;
             try
             {
-                applies = Cappelletti.AppliesAt(PositionFor(DealFor(dealer, seat, AdvancerProbeHand), auction, variantId));
+                var ps = PositionFor(DealFor(dealer, seat, AdvancerProbeHand), auction, variantId);
+                var evaluation = Cappelletti.EvaluateTrigger(ps);
+                result.Add(new TriggerProbe(label, dealer, SeatName(dealer, seat), auction,
+                    evaluation.Applies, evaluation.Reason, evaluation.Gap));
             }
             catch (Exception ex)
             {
                 // A position the engine cannot even parse is not a trigger; record it honestly.
-                applies = false;
-                result.Add(new TriggerProbe($"{label} [probe raised {ex.GetType().Name}]", dealer, SeatName(dealer, seat), auction, false));
-                continue;
+                result.Add(new TriggerProbe(
+                    label + " [probe raised " + ex.GetType().Name + "]", dealer, SeatName(dealer, seat),
+                    auction, false, "the engine could not evaluate this position: " + ex.GetType().Name, null));
             }
-            result.Add(new TriggerProbe(label, dealer, SeatName(dealer, seat), auction, applies));
         }
         return result;
     }

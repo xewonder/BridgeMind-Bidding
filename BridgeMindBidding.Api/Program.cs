@@ -52,22 +52,62 @@ app.MapPost("/suggest-bid", async (HttpRequest request) =>
     {
         return BadRequest("Field 'vulnerable' is required.");
     }
+    // A non-boolean 'explain' is refused rather than coerced.  Guessing at an opt-in would
+    // silently change the response shape for a client that never asked for the expanded object,
+    // which is the one thing this capability must not do.
+    if (payload.ExplainIsNotBoolean)
+    {
+        return BadRequest(
+            "Field 'explain' must be a boolean. Send \"explain\": true for the expanded " +
+            "explanation, or omit it for the default {\"bid\":\"...\"} response.");
+    }
 
     try
     {
-        // The library's own signature, called as-is: no bidding logic lives here.
-        var bid = BridgeBidder.SuggestBid(
+        // DEFAULT PATH.  The same library call and the same response record this endpoint has
+        // always used, so the body is byte-identical for every client that has not opted in:
+        // {"bid":"..."} and nothing else.  Pinned by ExplainCapabilityApiTests.
+        if (!payload.ExplainRequested)
+        {
+            var bid = BridgeBidder.SuggestBid(
+                payload.Deal,
+                payload.Vulnerable,
+                payload.Auction ?? string.Empty,
+                SystemOr(payload.BidSystemNS),
+                SystemOr(payload.BidSystemEW),
+                // Null means "no optional conventions", so a request that predates these fields
+                // behaves exactly as it did before.
+                payload.ConventionsNS,
+                payload.ConventionsEW);
+
+            return Results.Json(new BidResponse(bid));
+        }
+
+        // OPTED-IN PATH.  Asks the library for the CallDetails behind the same call, so the
+        // explanation is read off the engine's own record of what it chose rather than inferred
+        // from the bid string.  SuggestBid is a projection of SuggestCallDetails, so 'bid' here
+        // is the identical string the default path would have returned.
+        var details = BridgeBidder.SuggestCallDetails(
             payload.Deal,
             payload.Vulnerable,
             payload.Auction ?? string.Empty,
-            string.IsNullOrWhiteSpace(payload.BidSystemNS) ? DefaultBidSystem : payload.BidSystemNS,
-            string.IsNullOrWhiteSpace(payload.BidSystemEW) ? DefaultBidSystem : payload.BidSystemEW,
-            // Null means "no optional conventions", so a request that predates these fields
-            // behaves exactly as it did before.
+            SystemOr(payload.BidSystemNS),
+            SystemOr(payload.BidSystemEW),
             payload.ConventionsNS,
             payload.ConventionsEW);
 
-        return Results.Json(new BidResponse(bid));
+        // Applicability is per partnership, so only the ACTING seat's own configuration is
+        // described.  The other pair's agreements are not this call's business.
+        var actingPair = details.PositionState.Direction.Pair();
+        var explanation = SuggestBidExplanation.Build(
+            details,
+            actingPair == Pair.NS ? payload.ConventionsNS : payload.ConventionsEW,
+            actingPair == Pair.NS ? SystemOr(payload.BidSystemNS) : SystemOr(payload.BidSystemEW));
+
+        // Call.ToString() is non-null for every Call subclass; the null-forgiving operator keeps
+        // the nullable analysis from inventing a warning on a value that cannot be null, and the
+        // default path above produces the identical string from the identical expression.
+        return Results.Json(new ExplainBidResponse(details.Call.ToString()!, explanation));
     }
     // Known invalid-input/auction errors from the library, per TestBridgeBidder/InvalidArguments.cs:
     // ArgumentException (bidding system, convention identifiers, mutually exclusive conventions,
@@ -90,6 +130,14 @@ app.Run();
 
 static IResult BadRequest(string message) =>
     Results.Json(new ErrorResponse(message), statusCode: StatusCodes.Status400BadRequest);
+
+/// <summary>
+/// The one place the library default is substituted for a missing bidding-system field.  Used by
+/// BOTH response paths so the default and the expanded answer can never be built from different
+/// configurations - which would make 'bid' differ between them.
+/// </summary>
+static string SystemOr(string? requested) =>
+    string.IsNullOrWhiteSpace(requested) ? DefaultBidSystem : requested;
 
 static string? ReadConfiguredUrls(WebApplicationBuilder builder) =>
     FirstNonBlank(builder.Configuration["urls"],
