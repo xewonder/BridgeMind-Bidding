@@ -79,6 +79,87 @@ namespace BridgeMindBidding.Api.Tests
         }
 
         [TestMethod]
+        public async Task Descriptor_PublishesTheEnginesFundamentalsClaimOnTheServedContract()
+        {
+            // WHY.  A front end decides which bidding conventions a player may be offered from THIS
+            // response.  `support` cannot carry that decision: it is derived from the reported gap
+            // list, and a convention that honestly declares two legitimate SCOPE exclusions can never
+            // empty that list - so the served contract answered a question nobody had asked and left
+            // the one question unanswered.  The consumer's only alternative was a fixture it shipped
+            // with, which is not a capability response no matter how many tests agree with it.
+            //
+            // This asserts the SERVED JSON against the engine, field by field, so the claim cannot be
+            // satisfied by a value hard-coded in the response builder.
+            var response = await _client.GetAsync("/bidding-options");
+            var json = await response.Content.ReadAsStringAsync();
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, json);
+            var root = JsonDocument.Parse(json).RootElement;
+
+            Assert.IsTrue(root.GetProperty("schemaVersion").GetInt32() >= 3,
+                "conventions[].fundamentals is a field added to this response; the version that can " +
+                "express it must be published, or a consumer cannot tell an old service from a claim " +
+                "of incompleteness");
+
+            var ids = new[] { BiddingIdentifiers.Cappelletti, BiddingIdentifiers.ModifiedCappelletti };
+            foreach (var id in ids)
+            {
+                var entry = root.GetProperty("conventions").EnumerateArray()
+                    .First(c => c.GetProperty("id").GetString() == id);
+
+                Assert.IsTrue(entry.TryGetProperty("fundamentals", out var fundamentals)
+                              && fundamentals.ValueKind == JsonValueKind.Object,
+                    $"{id}: /bidding-options serves no fundamentals claim, so availability cannot be " +
+                    "derived from this response at all");
+
+                // The claim is the engine's, measured again here from the same member.  Agreement is
+                // checked element by element rather than on the boolean, so a builder that hard-coded
+                // complete:true while the report said otherwise is caught.
+                var report = global::BridgeBidding.Cappelletti.FundamentalsReport(id);
+                Assert.AreEqual(report.complete, fundamentals.GetProperty("complete").GetBoolean(),
+                    $"{id}: served complete disagrees with Cappelletti.FundamentalsReport");
+                CollectionAssert.AreEqual(
+                    report.modelled.ToList(),
+                    fundamentals.GetProperty("modelled").EnumerateArray().Select(m => m.GetString()).ToList(),
+                    $"{id}: served modelled list is not the list the replay produced");
+                CollectionAssert.AreEqual(
+                    report.unmodelled.ToList(),
+                    fundamentals.GetProperty("unmodelled").EnumerateArray().Select(u => u.GetString()).ToList(),
+                    $"{id}: served unmodelled rows are not the rows the replay could not name");
+                CollectionAssert.AreEqual(
+                    report.scopeExclusions.ToList(),
+                    fundamentals.GetProperty("scopeExclusions").EnumerateArray().Select(s => s.GetString()).ToList(),
+                    $"{id}: served scope exclusions are not Cappelletti.ReportedGaps");
+                StringAssert.Contains(fundamentals.GetProperty("measuredBy").GetString(),
+                    "Cappelletti.FundamentalsReport",
+                    $"{id}: the claim must name the engine member that measured it");
+
+                // Internally consistent, because a consumer is entitled to read the arrays rather than
+                // trust the flag: complete:true is only ever served with nothing unmodelled.
+                if (fundamentals.GetProperty("complete").GetBoolean())
+                {
+                    Assert.AreEqual(0, fundamentals.GetProperty("unmodelled").GetArrayLength(),
+                        $"{id}: complete:true published alongside unmodelled rows");
+                    Assert.IsTrue(fundamentals.GetProperty("modelled").GetArrayLength() > 0,
+                        $"{id}: complete:true published with an empty modelled list");
+                }
+
+                // And it is a SEPARATE fact from support, which must not have been inflated.
+                Assert.AreEqual(
+                    BiddingIdentifiers.SupportForConvention(id) == BiddingSupport.Full ? "full" : "partial",
+                    entry.GetProperty("support").GetString(),
+                    $"{id}: support must stay exactly what the gap list yields, independent of fundamentals");
+            }
+
+            // Systems carry no per-position claim.  Writing `false` there would state something the
+            // engine never said; absence is the honest third value.
+            foreach (var system in root.GetProperty("systems").EnumerateArray())
+            {
+                Assert.IsTrue(!system.TryGetProperty("fundamentals", out var f) || f.ValueKind == JsonValueKind.Null,
+                    $"{system.GetProperty("id").GetString()}: a system must not carry a fundamentals claim");
+            }
+        }
+
+        [TestMethod]
         public async Task EveryAdvertisedSystemIdentifierAndAliasIsAcceptedBySuggestBid()
         {
             // Direction 1: nothing advertised may be refused.  An alias is a promise too, so it is
