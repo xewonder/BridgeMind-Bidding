@@ -397,7 +397,7 @@ namespace TestBridgeBidder
             // It is a MODIFIER, so it is not advertised as a selectable convention a caller may send
             // alone, and it never collapses onto a variant.
             CollectionAssert.DoesNotContain(BiddingIdentifiers.Conventions, AfterPass);
-            CollectionAssert.Contains(BiddingIdentifiers.ConventionModifiers, AfterPass);
+            CollectionAssert.Contains(BiddingIdentifiers.CappellettiSubAgreements, AfterPass);
             Assert.AreEqual(AfterPass, BiddingIdentifiers.CanonicalConvention(AfterPass));
             CollectionAssert.AreEquivalent(new[] { "Cappelletti", "ModifiedCappelletti" },
                 BiddingIdentifiers.RequiresExactlyOneOf(AfterPass),
@@ -428,7 +428,7 @@ namespace TestBridgeBidder
             Assert.ThrowsException<ArgumentException>(() =>
                 ConventionSet.Parse("Cappelletti,ModifiedCappelletti"));
             Assert.IsTrue(BiddingIdentifiers.IncompatiblePairs.Length == 1,
-                "the incompatibility table grew; the toggle belongs in ModifierDependencies, not here");
+                "the incompatibility table grew; the toggle belongs in SubAgreementDependencies, not here");
         }
 
         [TestMethod]

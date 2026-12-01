@@ -21,7 +21,7 @@
       "The passed hand is a trigger when the CappellettiAfterPass agreement is on, and its double is takeout of the unbid suits with no penalty rung offered; with the agreement off - the default, so every existing request is byte-identical - the natural ladder governs and the call is annotated 'Cappelletti not agreed for a passed hand' under a prefix distinct from the unsupported-gap prefix, so the annotation is not readable as a gap.",
       "Ordinary interference is now answered by an agreed ladder in both directions: double = takeout of the unbid suits, pass = nothing to describe, new suit = natural 5+ non-forcing, cue-bid of their suit = the relay/ask made in their suit (only at or below the three level), 2NT = natural competitive invite, and over their DOUBLE the convention stays on with redouble = 10+.",
       "The doubled and redoubled 1NT gained positions over their redouble (pass = to play, new suit = natural weak run-out 5+, 2NT = both minors run-out) and on the doubler's second turn (pass = leave it in, new suit = light natural escape). No artificial meaning is forced onto those auctions, and double-of-the-redouble is not offered because it is an illegal call.",
-      "variantDiscriminator gained scopeModifiers[] - CappellettiAfterPass with its requiresExactlyOneOf, defaultWhenAbsent and meaning - because the token is illegal on its own and so is not advertised as a selectable convention.",
+      "variantDiscriminator gained subAgreements[] - CappellettiAfterPass with its requiresExactlyOneOf, defaultWhenAbsent, rejectedWhen, engine-measured changesPositions and changesAuctionExamples - because the token is illegal on its own. It is NOT in BiddingIdentifiers.Conventions and so is not advertised as a selectable convention with a support value of its own; the published listedInConventionsRegistry flag states that, and is pinned by test.",
       "trigger.engineConditions reordered to match the gate, triggersOn gained the two agreed passed-hand seats, doesNotTriggerOn now says what the doubled/reordered and passed-hand positions ARE rather than that they are unsupported, and trigger.probedPositions[] gained modelledPosition plus three new probed positions (after-pass agreement on, their double of our overcall, their bid over our relay)."
     ],
     "method": "Every structural field is measured from the engine: roles by probing nine archetypal overcaller hands through BridgeBidding.BridgeBidder.SuggestBid and inverting the result; shown suits and strength from CallDetails.ShowHand(); forcing from CallProperties; English explanation text from the CallAnnotation list the engine attaches to each call; responses and continuations by replaying real auctions and enumerating the PositionCalls the engine offers; registry values (support, selectable, aliases, incompatibleWith, unsupportedContinuations) read from BiddingIdentifiers, and the Precision gap list from PrecisionClub.ReportedGaps. The only authored content is the Greek copy, which is flagged as new and un-reviewed."
@@ -43,16 +43,29 @@
         "aliases": []
       }
     ],
-    "scopeModifiers": [
+    "subAgreements": [
       {
         "id": "CappellettiAfterPass",
+        "kind": "sub-agreement",
+        "notASelectableConvention": "true",
+        "listedInConventionsRegistry": false,
+        "modifies": "exactly one of the Cappelletti variants; it has no calls of its own and means nothing on its own",
         "requiresExactlyOneOf": [
           "Cappelletti",
           "ModifiedCappelletti"
         ],
         "defaultWhenAbsent": "false",
-        "meaning": "Whether the artificial rungs also apply to a seat that opened with Pass, defending an opponent's 1NT. It is a separate partnership agreement, not a setting of the variant: pairs differ, and applying it unasked would redefine 2C/2D for the pairs that never agreed it. With it off - the default - the natural/competitive ladder governs the passed hand and the engine annotates the call as such, which is a modelled answer and not a gap. With it on, the rungs apply exactly as for an unpassed hand for that variant, with one principled difference: the passed hand's DOUBLE IS TAKEOUT of the unbid suits and the penalty/values rung is never offered, because the pass already denied opening values.",
-        "rejectedWhen": "sent on its own, or sent with both variants: BiddingIdentifiers.IncompatiblePairs and BiddingIdentifiers.ModifierDependencies, both enforced by ConventionSet.Parse, which POST /suggest-bid surfaces as HTTP 400."
+        "defaultValueMeaning": "false is what keeps every request that never sends the token byte-identical to the same request before the token existed: the passed hand is answered by the natural ladder, exactly as a pair with no convention configured.",
+        "rejectedWhen": "sent on its own, or sent alongside both variants. ConventionSet.Parse refuses it (BiddingIdentifiers.SubAgreementDependencies, enforced next to IncompatiblePairs) and the ConventionSet constructor refuses it a second time, so it cannot be built directly either; POST /suggest-bid surfaces the refusal as HTTP 400 naming the token. Stated here as well as in the exception so a front end can render the rule instead of discovering it at bid time.",
+        "changesPositions": [
+          "PassedHandAgreementOffNaturalLadder",
+          "PassedHandOverTheirOneNotrump"
+        ],
+        "changesAuctionExamples": [
+          "Pass 1NT Pass Pass | seat 1 : PassedHandAgreementOffNaturalLadder -> PassedHandOverTheirOneNotrump"
+        ],
+        "unreachableSeatNote": "The DIRECT seat of a passed hand - P-(1NT)-(?) immediately after the opener - is not reachable in this engine: reaching that turn requires all four seats to have passed the previous round, and four passes end the auction. The sub-agreement therefore moves the passed-hand balancing seat, P-(1NT)-P-(P)-(?), and the published position list says so rather than claiming a seat the engine can never be asked to bid.",
+        "meaning": "Whether the artificial Cappelletti rungs also apply to a seat that opened with Pass, defending an opponent's 1NT. It is a separate partnership agreement, not a setting of the variant: pairs differ, and applying it unasked would redefine 2C/2D for the pairs that never agreed it. Off (the default): the natural/competitive ladder governs and the engine annotates the call as such - a modelled answer, not a gap. On: the rungs apply exactly as for an unpassed hand of that variant, with one principled difference - the passed hand's DOUBLE IS TAKEOUT of the unbid suits and the penalty/values rung is never offered, because the pass already denied opening values."
       }
     ],
     "warning": "The two variants are DISTINCT agreements, not settings of one agreement. A consumer that has not resolved the variant must not explain any call in this family: the same denomination carries a different hand type under each. Resolve through BiddingIdentifiers.CanonicalConvention, which collapses the alias 'Hamilton' onto 'Cappelletti' and never merges the two variants."

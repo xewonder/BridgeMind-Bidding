@@ -508,14 +508,14 @@ const PLANTS = [
   // plant below breaks one step of that reporting chain, and each is guarded by an arm that reads
   // the gap back off the call the engine actually produced.
   {
-    name: 'the doubled-1NT gate reads a neighbours last call instead of the contract Risk',
-    guards: 'Redouble_TheGateReadsTheContractRiskNotANeighboursLastCall',
+    name: 'the doubled-1NT routing reads the neighbours last call instead of the contract Risk',
+    guards: 'Redouble_*, DoubledOneNotrump_* and Capability_ARedoubledOneNotrumpIsTheDefensiveAgreementNotAGap',
     file: 'BridgeBidder/Conventions/Cappelletti.cs',
     // This is the inert guard the fundamentals work replaced.  Only our own side may double the
     // opponents' contract, so RHO can never be the doubler at this point in the auction: restoring
     // it makes the redoubled 1NT fall out of the defensive branch and be answered as if undoubled.
-    find: '            var oneNotrumpLive = contract.Bid != null && contract.Bid.Equals(Bid._1NT);',
-    repl: '            var oneNotrumpLive = contract.Bid != null && contract.Bid.Equals(Bid._1NT) &&\n                              !ps.RightHandOpponent.Doubled;',
+    find: '            var doubled = contract.Bid != null && contract.Bid.Equals(Bid._1NT) &&\n                          contract.Risk != Risk.Undoubled;',
+    repl: '            var doubled = contract.Bid != null && contract.Bid.Equals(Bid._1NT) &&\n                          ps.RightHandOpponent.Doubled;',
     filter: 'FullyQualifiedName~Redouble_|FullyQualifiedName~DoubledOneNotrump_|FullyQualifiedName~Capability_ARedoubledOneNotrump',
   },
   {
@@ -546,7 +546,7 @@ const PLANTS = [
     // stays true when a position stops being modelled.
     find: '            return (complete, produced.ToArray(), unmodelled.ToArray(), ReportedGaps.ToArray());',
     repl: '            return (true, produced.ToArray(), unmodelled.ToArray(), ReportedGaps.ToArray());',
-    filter: 'FullyQualifiedName~Fundamentals_CompleteIsComputed|FullyQualifiedName~Fundamentals_ModelledPositionsAreDistinctAndEveryOneIsProducedByTheTable|FullyQualifiedName~Document_FundamentalsArePublishedAndComputedNotDeclared',
+    filter: 'FullyQualifiedName~Fundamentals_CompleteIsComputed|FullyQualifiedName~Fundamentals_CompletenessRespondsToAnUnmodelledPosition|FullyQualifiedName~Fundamentals_ModelledPositionsAreDistinctAndEveryOneIsProducedByTheTable|FullyQualifiedName~Document_FundamentalsArePublishedAndComputedNotDeclared',
   },
   {
     name: 'the reachability table is emptied, so completeness is proved over nothing',
@@ -632,7 +632,7 @@ const PLANTS = [
     // it as one would bid an agreement the pair never made while the gap list says it is excluded.
     find: '            if (cue.Level > 3) return null;',
     repl: '            // planted: the level cap on the cue-bid ask removed',
-    filter: 'FullyQualifiedName~Interference_CueBidAboveTheThreeLevel|FullyQualifiedName~Interference_NewSuitIsNatural',
+    filter: 'FullyQualifiedName~Interference_CueBidAboveTheThreeLevel',
   },
   {
     name: "the overcaller's contested answer is capped like a natural overcall, so a force cannot be answered",
@@ -663,15 +663,45 @@ const PLANTS = [
     filter: 'FullyQualifiedName~PassedHand_PrecisionPairGetsTheSameToggle',
   },
   {
-    name: 'the passed-hand routing fires the overcall ladder whether or not the agreement is on',
-    guards: 'PassedHand_AgreementOffAnswersExactlyAsIfNoConventionWereConfigured, PassedHand_AgreementOffIsModelledAndAnnotatedAsASeparateAgreement',
+    name: 'the passed hand is routed to the overcall ladder whatever the agreement says',
+    guards: 'PassedHand_AgreementOffAnswersExactlyAsIfNoConventionWereConfigured, Config_AbsentToggleLeavesEveryExistingAnswerUnchanged',
     file: 'BridgeBidder/LCStandard/LCStandard.cs',
-    // The default-false half of the contract lives here as well as in the gate: if the dispatcher
-    // routes every passed overcaller to the convention ladder, a pair that never agreed the toggle
-    // gets artificial bids, and the existing requests stop being byte-identical.
+    // The dispatcher half of default-false. Ignoring the gate here sends EVERY passed overcaller -
+    // including a pair that never selected the sub-agreement - onto the ladder where the artificial
+    // 2-level rungs are registered first, so an existing request stops being byte-identical.
     find: '                     (ps.RoleRound == 1 || Cappelletti.AppliesAt(ps)))',
-    repl: '                     (ps.RoleRound == 1 || ps.IsPassedHand))',
-    filter: 'FullyQualifiedName~PassedHand_AgreementOff|FullyQualifiedName~Capability_APassedHandWithoutTheAgreement|FullyQualifiedName~Legacy_',
+    repl: '                     (ps.RoleRound == 1 || true))',
+    filter: 'FullyQualifiedName~PassedHand_AgreementOff|FullyQualifiedName~Config_AbsentToggleLeavesEveryExistingAnswerUnchanged|FullyQualifiedName~Capability_APassedHandWithoutTheAgreement',
+  },
+  {
+    name: 'the passed-hand routing ignores the agreement, so the sub-agreement has no effect',
+    guards: 'PassedHand_AgreementOnAppliesTheRungsOfItsOwnVariant, Capability_APassedHandWithTheAgreementIsApplicableAndSupported',
+    file: 'BridgeBidder/LCStandard/LCStandard.cs',
+    // The other direction of the same condition: drop the second half and the agreed
+    // sub-agreement stops reaching the convention ladder at all.
+    find: '                     (ps.RoleRound == 1 || Cappelletti.AppliesAt(ps)))',
+    repl: '                     ps.RoleRound == 1)',
+    filter: 'FullyQualifiedName~PassedHand_AgreementOn|FullyQualifiedName~Capability_APassedHandWithTheAgreement|FullyQualifiedName~Document_PublishesTheAfterPassSubAgreement',
+  },
+  {
+    name: 'the parsed sub-agreement token never reaches the convention set',
+    guards: 'Config_CappellettiAfterPassIsParseableAlongsideExactlyOneVariant, Config_DefaultLeavesTheSpecificationByteIdentical',
+    file: 'BridgeBidder/BiddingConfiguration.cs',
+    // The token has to arrive on the set: if Parse drops it, every agreement-on position silently
+    // reverts to the default and the published sub-agreement is a decoration.
+    find: '                cappellettiAfterPass: modifiers.Contains(BiddingIdentifiers.CappellettiAfterPass, StringComparer.OrdinalIgnoreCase));',
+    repl: '                cappellettiAfterPass: false);',
+    filter: 'FullyQualifiedName~Config_CappellettiAfterPassIsParseable|FullyQualifiedName~PassedHand_AgreementOn|FullyQualifiedName~Capability_APassedHandWithTheAgreement',
+  },
+  {
+    name: 'the ConventionSet constructor stops refusing the sub-agreement on its own',
+    guards: 'Config_CappellettiAfterPassAloneIsRejected',
+    file: 'BridgeBidder/BiddingConfiguration.cs',
+    // Two independent guards refuse the lone token. This is the one a caller who builds a set
+    // directly depends on; the Parse rule is a separate line of defence.
+    find: '            if (cappellettiAfterPass && !cappelletti && !modifiedCappelletti)',
+    repl: '            if (false)',
+    filter: 'FullyQualifiedName~Config_CappellettiAfterPassAloneIsRejected|FullyQualifiedName~Document_PublishesTheAfterPassSubAgreement',
   },
   {
     name: 'the passed hand is offered the penalty double instead of the takeout',
@@ -692,14 +722,14 @@ const PLANTS = [
     filter: 'FullyQualifiedName~PassedHand_AgreementOn|FullyQualifiedName~Config_CappellettiAfterPass|FullyQualifiedName~Capability_APassedHandWithTheAgreement',
   },
   {
-    name: 'the after-pass token is accepted on its own, with no variant',
-    guards: 'Config_CappellettiAfterPassAloneIsRejected, ConventionSet.Parse rejection surfaced as HTTP 400',
+    name: 'the sub-agreement dependency rule rejects the variants instead of the lone token',
+    guards: 'Config_CappellettiAfterPassIsParseableAlongsideExactlyOneVariant, Config_DefaultLeavesTheSpecificationByteIdentical',
     file: 'BridgeBidder/BiddingConfiguration.cs',
-    // The token MODIFIES a variant. Accepting it alone would let a front end send an agreement the
-    // engine has no rungs to apply, and the definitions document says it is rejected.
+    // The lone-token refusal is doubly guarded (Parse and the constructor), so deleting either one
+    // alone is unobservable; inverting the rule is visible, and the constructor has its own plant.
     find: '                if (companions != 1)',
-    repl: '                if (false)',
-    filter: 'FullyQualifiedName~Config_CappellettiAfterPass|FullyQualifiedName~Document_PublishesTheAfterPassAgreementTokenAndItsRule',
+    repl: '                if (companions >= 1)',
+    filter: 'FullyQualifiedName~Config_CappellettiAfterPassIsParseable|FullyQualifiedName~Config_DefaultLeavesTheSpecificationByteIdentical|FullyQualifiedName~Document_PublishesTheAfterPassSubAgreement',
   },
   {
     name: 'the gap reader is decoupled from the stamp the engine writes',
@@ -794,12 +824,12 @@ const PLANTS = [
     filter: 'FullyQualifiedName~Explain_Identifies',
   },
   {
-    name: 'the near-miss gap is suppressed on the wire, so an out-of-scope auction looks clean',
-    guards: 'Capability_ANonCappellettiAuctionRaisesNoConventionCaveat, Document_TriggerProbesCarryTheEnginesReasonAndNearMissGap',
+    name: 'the per-auction supported flag stops reading the gate, so any selected convention claims support',
+    guards: 'Capability_ANonCappellettiAuctionRaisesNoConventionCaveat, Capability_NoConventionSelectedMeansNothingIsClaimedAndNothingIsCaveated',
     file: 'BridgeMindBidding.Api/SuggestBidExplanation.cs',
-    find: '            if (c.NearMissGap != null)',
-    repl: '            if (false && c.NearMissGap != null)',
-    filter: 'FullyQualifiedName~Capability_ANonCappellettiAuctionRaisesNoConventionCaveat|FullyQualifiedName~PassedHand_AgreementOffDoesNotLeakIntoTheUnpassedSeats|FullyQualifiedName~Gaps_NoGapIsStampedOnAnyCallAnywhere',
+    find: '            Supported: evaluation.Applies && gap == null,',
+    repl: '            Supported: true,',
+    filter: 'FullyQualifiedName~Capability_ANonCappellettiAuctionRaisesNoConventionCaveat|FullyQualifiedName~Capability_NoConventionSelectedMeansNothingIsClaimed|FullyQualifiedName~Capability_InsideTheTriggerScope',
   },
   {
     name: 'the agreement-off note is suppressed, so a natural passed-hand call looks unexplained',

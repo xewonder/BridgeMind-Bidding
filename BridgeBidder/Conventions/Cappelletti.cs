@@ -523,10 +523,75 @@ namespace BridgeBidding
             ps.RightHandOpponent.LastCall != null && ps.RightHandOpponent.LastCall.Equals(Bid._1NT);
 
         /// <summary>
+        /// The auctions a sub-agreement actually moves, read off the same replay as
+        /// <see cref="SubAgreementPositions"/>.  Published so a consumer can show the user WHICH
+        /// seats the checkbox changes instead of describing it in the abstract, and so the claim is
+        /// checkable against the engine rather than against prose.
+        /// </summary>
+        public static string[] SubAgreementAuctionExamples(string subAgreementId)
+        {
+            if (!BiddingIdentifiers.IsCappellettiSubAgreement(subAgreementId))
+                return Array.Empty<string>();
+
+            var examples = new List<string>();
+            foreach (var row in ReachablePositions)
+            {
+                if (row.Modifiers.Length != 0) continue;
+                var off = ReachableRowPosition(row, BiddingIdentifiers.Cappelletti);
+                var on = ReachableRowPosition(
+                    (row.Auction, row.Modified, row.Seat, row.Hand, subAgreementId),
+                    BiddingIdentifiers.Cappelletti);
+                if (on == null || string.Equals(off, on, StringComparison.Ordinal)) continue;
+                examples.Add(row.Auction + " | seat " + row.Seat + " : " + off + " -> " + on);
+            }
+            return examples.ToArray();
+        }
+
+        /// <summary>
         /// The position names the engine can produce.  <see cref="EvaluateTrigger"/> is the only
         /// place they are assigned, so a consumer reading them is reading the gate.
         /// </summary>
         public static string PositionOf(PositionState ps) => EvaluateTrigger(ps).Position;
+
+        /// <summary>
+        /// The positions a Cappelletti sub-agreement CHANGES - measured, not declared.  Every row of
+        /// <see cref="ReachablePositions"/> that carries no sub-agreement is replayed twice, once with
+        /// the variant alone and once with this token appended; both ends of every differing answer
+        /// are returned, so a consumer sees what the seat does by default AND what it does once the
+        /// agreement is on.  For <see cref="BiddingIdentifiers.CappellettiAfterPass"/> that is the
+        /// passed-hand pair: <see cref="PositionPassedHandAgreementOffNaturalLadder"/> by default and
+        /// <see cref="PositionPassedHand"/> once the agreement is on.
+        ///
+        /// A consumer that renders the toggle needs exactly this list and must not invent it: it is
+        /// produced by the same gate the engine bids through, replayed over the same table, for BOTH
+        /// variants.
+        /// </summary>
+        public static string[] SubAgreementPositions(string subAgreementId)
+        {
+            if (!BiddingIdentifiers.IsCappellettiSubAgreement(subAgreementId))
+                return Array.Empty<string>();
+
+            var changed = new List<string>();
+            foreach (var variant in new[] { BiddingIdentifiers.Cappelletti, BiddingIdentifiers.ModifiedCappelletti })
+            {
+                foreach (var row in ReachablePositions)
+                {
+                    // Only rows that carry no sub-agreement: appending a second token to a row that
+                    // already specifies one would measure the pair rather than this agreement.
+                    if (row.Modifiers.Length != 0) continue;
+                    var off = ReachableRowPosition(row, variant);
+                    var on = ReachableRowPosition(
+                        (row.Auction, row.Modified, row.Seat, row.Hand, subAgreementId), variant);
+                    if (on == null || string.Equals(off, on, StringComparison.Ordinal)) continue;
+                    // Both ends of the move are reported: the position the seat answers BY DEFAULT and
+                    // the one it answers once the agreement is on. A consumer rendering the checkbox
+                    // needs both, and the pair together are the honest statement of what moves.
+                    if (off != null && !changed.Contains(off, StringComparer.Ordinal)) changed.Add(off);
+                    if (!changed.Contains(on, StringComparer.Ordinal)) changed.Add(on);
+                }
+            }
+            return changed.ToArray();
+        }
 
         /// <summary>
         /// True when EVERY position this family can reach is modelled, for BOTH variants.  It is
@@ -551,12 +616,24 @@ namespace BridgeBidding
         /// stops classifying, which turns this false.
         /// </summary>
         public static (bool complete, string[] modelled, string[] unmodelled, string[] scopeExclusions)
-            FundamentalsReport(string variantId)
+            FundamentalsReport(string variantId) =>
+            FundamentalsReport(variantId, ReachablePositions);
+
+        /// <summary>
+        /// The same measurement over a CALLER-SUPPLIED table.  This exists so completeness is a
+        /// function that can be shown to respond: a test can hand it a position the engine cannot
+        /// model and require false, which is the only way to prove the flag is computed rather than
+        /// a literal that happens to agree with reality today.
+        /// </summary>
+        public static (bool complete, string[] modelled, string[] unmodelled, string[] scopeExclusions)
+            FundamentalsReport(
+                string variantId,
+                (string Auction, string Modified, int Seat, string Hand, string Modifiers)[] rows)
         {
             var produced = new List<string>();
             var unmodelled = new List<string>();
             var rowsAnswered = 0;
-            foreach (var row in ReachablePositions)
+            foreach (var row in rows)
             {
                 var name = ReachableRowPosition(row, variantId);
                 if (name == null)
@@ -575,10 +652,17 @@ namespace BridgeBidding
             // gate produced is one this class publishes, and the table covers the whole published
             // set - so a position name nothing reaches cannot hide in ModelledPositions and make
             // the exported list longer than reality.
+            // Complete means: every row of the table named a modelled position.  For the FULL
+            // reachable table it additionally requires that the table covers the whole published
+            // set, so a position name nothing reaches cannot hide in ModelledPositions and make the
+            // exported list longer than reality.  A caller-supplied subset is judged only on what it
+            // contains, which is what lets a test prove the flag responds to an unmodelled row.
+            var covers = ReferenceEquals(rows, ReachablePositions) &&
+                         ModelledPositions.All(p => produced.Contains(p, StringComparer.Ordinal));
             var complete = unmodelled.Count == 0 &&
-                           rowsAnswered == ReachablePositions.Length &&
+                           rowsAnswered == rows.Length &&
                            produced.All(p => ModelledPositions.Contains(p, StringComparer.Ordinal)) &&
-                           ModelledPositions.All(p => produced.Contains(p, StringComparer.Ordinal));
+                           (!ReferenceEquals(rows, ReachablePositions) || covers);
 
             return (complete, produced.ToArray(), unmodelled.ToArray(), ReportedGaps.ToArray());
         }

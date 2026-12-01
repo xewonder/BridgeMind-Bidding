@@ -833,21 +833,42 @@ public class CappellettiDefinitionsExportTests
     }
 
     /// <summary>
-    /// The agreement token a caller sends must be published, with the rule the parser enforces, so a
-    /// front end can render the toggle instead of discovering the 400.
+    /// The sub-agreement token must be published as what it IS - a modifier of one variant, with its
+    /// default, the positions it changes and the rejection rule - and must NOT appear in the
+    /// selectable-convention registry, because consumers enumerate that list to decide what a user may
+    /// be offered and compute a support value per entry. A sub-agreement there would read support Full
+    /// (no gap list is keyed on it) and be offered as a second checkbox for one agreement.
     /// </summary>
     [TestMethod]
-    public void Document_PublishesTheAfterPassAgreementTokenAndItsRule()
+    public void Document_PublishesTheAfterPassSubAgreementAndKeepsItOutOfTheConventionRegistry()
     {
         using var doc = LoadDocument();
-        var modifiers = doc.RootElement.GetProperty("variantDiscriminator")
-                            .GetProperty("scopeModifiers").EnumerateArray().ToList();
-        CollectionAssert.AreEqual(BiddingIdentifiers.ConventionModifiers.ToList(),
-            modifiers.Select(m => m.GetProperty("id").GetString()).ToList(),
-            "the exported scope modifiers are not BiddingIdentifiers.ConventionModifiers");
+        var subs = doc.RootElement.GetProperty("variantDiscriminator")
+                        .GetProperty("subAgreements").EnumerateArray().ToList();
+        CollectionAssert.AreEqual(BiddingIdentifiers.CappellettiSubAgreements.ToList(),
+            subs.Select(s => s.GetProperty("id").GetString()).ToList(),
+            "the exported sub-agreements are not BiddingIdentifiers.CappellettiSubAgreements");
 
-        var toggle = modifiers.Single();
+        // The registry a consumer enumerates must not contain it - in the engine or in the document.
+        CollectionAssert.DoesNotContain(BiddingIdentifiers.Conventions.ToList(),
+            BiddingIdentifiers.CappellettiAfterPass,
+            "the token is in BiddingIdentifiers.Conventions, so every consumer that enumerates it " +
+            "will advertise it as a convention with a support value of its own");
+        var canonicalIds = doc.RootElement.GetProperty("variantDiscriminator")
+                              .GetProperty("canonicalValues").EnumerateArray()
+                              .Select(v => v.GetProperty("id").GetString()).ToList();
+        CollectionAssert.DoesNotContain(canonicalIds, BiddingIdentifiers.CappellettiAfterPass,
+            "the exported canonicalValues advertise the sub-agreement as a selectable convention");
+        CollectionAssert.DoesNotContain(
+            doc.RootElement.GetProperty("variants").EnumerateArray()
+               .Select(v => v.GetProperty("id").GetString()).ToList(),
+            BiddingIdentifiers.CappellettiAfterPass);
+
+        var toggle = subs.Single();
         Assert.AreEqual(BiddingIdentifiers.CappellettiAfterPass, toggle.GetProperty("id").GetString());
+        Assert.AreEqual("sub-agreement", toggle.GetProperty("kind").GetString());
+        Assert.IsFalse(toggle.GetProperty("listedInConventionsRegistry").GetBoolean(),
+            "the document reports the token as listed in the conventions registry");
         Assert.AreEqual("false", toggle.GetProperty("defaultWhenAbsent").GetString(),
             "the default must be published, because default-false is what keeps old requests identical");
         CollectionAssert.AreEqual(
@@ -857,10 +878,31 @@ public class CappellettiDefinitionsExportTests
         CollectionAssert.AreEquivalent(new List<string> { Std, Mod },
             Strings(toggle, "requiresExactlyOneOf"),
             "the token must be legal alongside exactly one variant");
+        Assert.IsFalse(string.IsNullOrWhiteSpace(toggle.GetProperty("rejectedWhen").GetString()),
+            "the rejection rule lives only in an exception message, not in the published document");
 
-        // And the rule the document states is the rule the parser applies.
+        // The positions it changes are MEASURED by the engine, not written down here.
+        var positions = Strings(toggle, "changesPositions");
+        CollectionAssert.AreEqual(
+            Cappelletti.SubAgreementPositions(BiddingIdentifiers.CappellettiAfterPass).ToList(), positions,
+            "the exported positions are not the engine's replay of its own table");
+        CollectionAssert.Contains(positions, Cappelletti.PositionPassedHand,
+            "the agreement-on passed-hand position is not published");
+        CollectionAssert.Contains(positions, Cappelletti.PositionPassedHandAgreementOff,
+            "the agreement-off passed-hand position is not published");
+        Assert.IsTrue(Cappelletti.ModelledPositions.Except(positions)
+                        .Contains(Cappelletti.PositionTriggerDirect),
+            "the sub-agreement is published as moving an unpassed trigger seat, which it must not");
+        Assert.IsTrue(toggle.GetProperty("changesAuctionExamples").GetArrayLength() > 0,
+            "no auction is published for the positions the token moves");
+        StringAssert.Contains(toggle.GetProperty("unreachableSeatNote").GetString(), "DIRECT",
+            "the document does not say which passed-hand seat is unreachable, and why");
+
+        // And the rule the document states is the rule the parser and the constructor apply.
         Assert.ThrowsException<ArgumentException>(
             () => ConventionSet.Parse(BiddingIdentifiers.CappellettiAfterPass));
+        Assert.ThrowsException<ArgumentException>(
+            () => new ConventionSet(false, false, cappellettiAfterPass: true));
         var set = ConventionSet.Parse(Std + "," + BiddingIdentifiers.CappellettiAfterPass);
         Assert.IsTrue(set.CappellettiAfterPass);
         Assert.IsFalse(ConventionSet.Parse(Std).CappellettiAfterPass,

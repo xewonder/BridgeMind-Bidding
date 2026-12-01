@@ -591,15 +591,22 @@ namespace TestBridgeBidder
         public void Interference_CueBidAboveTheThreeLevelIsNotOfferedAsAnAsk()
         {
             // A cue-bid at the four level is a slam move, and slam exploration stays an exclusion.
-            // The position is still answered - naturally or with a pass - and still not a gap.
+            // Asserted on the MENU, not only on the chosen call: the rung being offered at all is the
+            // defect, and a hand that happens to prefer another call would hide it.
+            var menu = NextToAct("N", 4, BothMajors, "1NT 2NT 3C", Std).GetPositionCalls();
+            CollectionAssert.DoesNotContain(
+                menu.Keys.Select(c => c.ToString()).ToList(), "4C",
+                "a four-level cue-bid was offered as the relay/ask");
             var details = Chosen("N", 4, BothMajors, "1NT 2NT 3C", Std);
             Assert.IsNotNull(details.Call);
-            Assert.AreNotEqual("4C", details.Call.ToString(),
-                "a four-level cue-bid was offered as the relay");
             Assert.IsNull(Cappelletti.GapNameOf(details),
                 "the both-minors advance over interference is still reported as a gap");
             Assert.AreEqual(Cappelletti.PositionAdvancerOverInterference,
                 Cappelletti.PositionOf(NextToAct("N", 4, BothMajors, "1NT 2NT 3C", Std)));
+            // A three-level cue IS the relay and must stay offered.
+            var cheap = NextToAct("N", 4, BothMajors, "1NT 2C 2D", Std).GetPositionCalls();
+            CollectionAssert.Contains(cheap.Keys.Select(c => c.ToString()).ToList(), "3D",
+                "the three-level cue-bid ask disappeared, so the arm above proves nothing");
         }
 
         [TestMethod]
@@ -1140,6 +1147,72 @@ namespace TestBridgeBidder
                 Assert.AreEqual(viaText, viaDetails,
                     "SuggestBid and SuggestCallDetails disagree for " + auction);
             }
+        }
+
+        [TestMethod]
+        public void Fundamentals_CompletenessRespondsToAnUnmodelledPosition()
+        {
+            // The positive control first: the real table is fully modelled, for both variants.
+            foreach (var variant in new[] { Std, Mod })
+            {
+                Assert.IsTrue(Cappelletti.FundamentalsReport(variant).complete,
+                    variant + ": " + string.Join(" ; ", Cappelletti.FundamentalsReport(variant).unmodelled));
+            }
+
+            // Now the counterfactual.  A position outside the trigger scope - their 1NT OVERCALL, a
+            // published exclusion the family never reaches - must make the SAME function return false
+            // and name the row.  Without this, `complete` could be a literal true that merely agrees
+            // with reality today, which is exactly what a computed capability fact must guard.
+            var counterfactual = new (string Auction, string Modified, int Seat, string Hand, string Modifiers)[]
+            {
+                ("1NT", "1NT", 2, "KQJ98.AQ987.5.43", ""),
+                ("1D Pass 1NT", "1D Pass 1NT", 4, "KJ98.987.5432.76", ""),
+            };
+            foreach (var variant in new[] { Std, Mod })
+            {
+                var report = Cappelletti.FundamentalsReport(variant, counterfactual);
+                Assert.IsFalse(report.complete,
+                    variant + ": completeness did not react to a position the engine does not model");
+                Assert.AreEqual(1, report.unmodelled.Length,
+                    variant + ": the unmodelled row was not named");
+                StringAssert.Contains(report.unmodelled[0], "1D Pass 1NT",
+                    variant + ": the unmodelled row names the wrong auction");
+            }
+
+            // And a subset that IS fully modelled still reads true, so the assertion above is not
+            // merely reacting to the table being shorter than the published set.
+            var allModelled = new (string Auction, string Modified, int Seat, string Hand, string Modifiers)[]
+            {
+                ("1NT", "1NT", 2, "KQJ98.AQ987.5.43", ""),
+                ("1NT X XX", "1NT X XX", 4, "KJ98.987.5432.76", ""),
+            };
+            Assert.IsTrue(Cappelletti.FundamentalsReport(Std, allModelled).complete,
+                "a fully modelled subset reads false, so the counterfactual above proves nothing");
+        }
+
+        [TestMethod]
+        public void SubAgreement_PositionsAreMeasuredAndCoverOnlyThePassedHandSeats()
+        {
+            var positions = Cappelletti.SubAgreementPositions(BiddingIdentifiers.CappellettiAfterPass);
+            CollectionAssert.Contains(positions, Cappelletti.PositionPassedHand);
+            CollectionAssert.Contains(positions, Cappelletti.PositionPassedHandAgreementOff);
+            CollectionAssert.DoesNotContain(positions, Cappelletti.PositionTriggerDirect,
+                "the sub-agreement claims it moves an unpassed seat");
+            CollectionAssert.DoesNotContain(positions, Cappelletti.PositionAdvancerOverInterference,
+                "the sub-agreement claims it moves an interference seat");
+            Assert.AreEqual(0, Cappelletti.SubAgreementPositions("NotASubAgreement").Length,
+                "an unknown token reported positions");
+            Assert.IsTrue(Cappelletti.SubAgreementAuctionExamples(BiddingIdentifiers.CappellettiAfterPass).Length > 0,
+                "no auction was measured for the positions the token moves");
+
+            // The token is not a convention: enumerating Conventions must never yield it.
+            CollectionAssert.DoesNotContain(
+                BiddingIdentifiers.Conventions.Select(BiddingIdentifiers.CanonicalConvention)
+                    .Distinct(StringComparer.Ordinal).ToList(),
+                BiddingIdentifiers.CappellettiAfterPass);
+            Assert.AreEqual(BiddingSupport.Partial,
+                BiddingIdentifiers.SupportForConvention(BiddingIdentifiers.Cappelletti),
+                "the variant's support changed, which the sub-agreement must not do");
         }
 
         /// <summary>

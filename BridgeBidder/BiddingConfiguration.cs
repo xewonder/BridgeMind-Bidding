@@ -77,44 +77,52 @@ namespace BridgeBidding
         public const string ModifiedCappelletti = "ModifiedCappelletti";
 
         /// <summary>
-        /// The passed-hand toggle: whether the artificial Cappelletti rungs also apply to a seat
-        /// that opened with Pass, defending an opponent's 1NT.  It is a SEPARATE partnership
+        /// The passed-hand SUB-AGREEMENT: whether the artificial Cappelletti rungs also apply to a
+        /// seat that opened with Pass, defending an opponent's 1NT.  It is a SEPARATE partnership
         /// agreement, which is why it is a token of its own and not a default of the variants -
-        /// pairs differ, and switching it on silently would redefine 2C/2D for the pairs that
-        /// never agreed it.
+        /// pairs differ, and switching it on silently would redefine 2C/2D for the pairs that never
+        /// agreed it.
         ///
         /// It MODIFIES a variant rather than selecting one, so it is legal only alongside exactly
         /// one of <see cref="Cappelletti"/> / <see cref="ModifiedCappelletti"/> and is rejected on
-        /// its own by <see cref="ConventionSet.Parse"/>.  It stays out of
-        /// <see cref="Conventions"/> for that reason: that array is the list of selectable
-        /// agreements, and every entry in it is advertised by GET /bidding-options as something a
-        /// caller may send alone.  The toggle is advertised through
-        /// <see cref="ConventionModifiers"/> instead.
+        /// its own by <see cref="ConventionSet.Parse"/>.  It stays OUT of <see cref="Conventions"/>
+        /// on purpose: that array is the list of selectable agreements, and consumers enumerate it
+        /// to build "may this be offered?" descriptors with their own support value.  A sub-agreement
+        /// reported there would be advertised as a standalone convention and would read support
+        /// <c>Full</c> - because no gap list is keyed on it - and so be offered by itself.
+        /// Publish it from <see cref="CappellettiSubAgreements"/> instead, with
+        /// <see cref="RequiresExactlyOneOf"/> and the positions it changes from
+        /// <see cref="Cappelletti.SubAgreementPositions"/>.
         /// </summary>
         public const string CappellettiAfterPass = "CappellettiAfterPass";
 
-        /// <summary>The convention identifiers a caller may send.</summary>
+        /// <summary>
+        /// The convention identifiers a caller may send.  Selectable agreements only: no
+        /// sub-agreement appears here, so a consumer that enumerates this array cannot offer one as
+        /// though it were a convention.
+        /// </summary>
         public static readonly string[] Conventions =
         {
             Cappelletti, Hamilton, ModifiedCappelletti
         };
 
         /// <summary>
-        /// Tokens that change the SCOPE of an agreement rather than selecting one.  Parseable in
-        /// the same comma-separated specification, never selectable on their own.
+        /// Cappelletti sub-agreements: tokens that change the SCOPE of an agreed variant rather than
+        /// selecting one.  Parseable in the same comma-separated specification, never selectable on
+        /// their own, and never listed in <see cref="Conventions"/>.
         /// </summary>
-        public static readonly string[] ConventionModifiers =
+        public static readonly string[] CappellettiSubAgreements =
         {
             CappellettiAfterPass
         };
 
         /// <summary>
-        /// A modifier token and the identifiers exactly one of which must accompany it.  Enforced
-        /// by <see cref="ConventionSet.Parse"/> alongside <see cref="IncompatiblePairs"/>, and
-        /// published through <see cref="RequiresExactlyOneOf"/> so a front end can show the rule
+        /// A sub-agreement token and the identifiers exactly one of which must accompany it.
+        /// Enforced by <see cref="ConventionSet.Parse"/> alongside <see cref="IncompatiblePairs"/>,
+        /// and published through <see cref="RequiresExactlyOneOf"/> so a front end can show the rule
         /// instead of discovering the 400 at bid time.
         /// </summary>
-        public static readonly (string Modifier, string[] RequiresExactlyOneOf)[] ModifierDependencies =
+        public static readonly (string SubAgreement, string[] RequiresExactlyOneOf)[] SubAgreementDependencies =
         {
             // Sending it with BOTH variants is impossible, not merely illegal: the pair below is
             // already rejected by IncompatiblePairs.  What this adds is that the toggle may not
@@ -176,20 +184,20 @@ namespace BridgeBidding
         /// <summary>
         /// True for a token that modifies an agreement's scope instead of selecting one.
         /// </summary>
-        public static bool IsConventionModifier(string canonicalConventionId) =>
+        public static bool IsCappellettiSubAgreement(string canonicalConventionId) =>
             canonicalConventionId != null &&
-            ConventionModifiers.Contains(canonicalConventionId, StringComparer.OrdinalIgnoreCase);
+            CappellettiSubAgreements.Contains(canonicalConventionId, StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
-        /// The identifiers exactly one of which must accompany <paramref name="canonicalModifierId"/>,
-        /// derived from <see cref="ModifierDependencies"/> so this cannot drift from the rule
+        /// The identifiers exactly one of which must accompany <paramref name="canonicalSubAgreementId"/>,
+        /// derived from <see cref="SubAgreementDependencies"/> so this cannot drift from the rule
         /// <see cref="ConventionSet.Parse"/> enforces.  Empty for a token that has no dependency.
         /// </summary>
-        public static string[] RequiresExactlyOneOf(string canonicalModifierId) =>
-            canonicalModifierId == null
+        public static string[] RequiresExactlyOneOf(string canonicalSubAgreementId) =>
+            canonicalSubAgreementId == null
                 ? Array.Empty<string>()
-                : ModifierDependencies
-                    .Where(d => Matches(d.Modifier, canonicalModifierId))
+                : SubAgreementDependencies
+                    .Where(d => Matches(d.SubAgreement, canonicalSubAgreementId))
                     .SelectMany(d => d.RequiresExactlyOneOf)
                     .ToArray();
 
@@ -474,11 +482,11 @@ namespace BridgeBidding
                     throw new ArgumentException(
                         $"Unknown convention '{raw}'. Supported conventions: " +
                         $"{string.Join(", ", BiddingIdentifiers.Conventions)}" +
-                        (BiddingIdentifiers.ConventionModifiers.Length > 0
-                            ? $"; scope modifiers: {string.Join(", ", BiddingIdentifiers.ConventionModifiers)}"
+                        (BiddingIdentifiers.CappellettiSubAgreements.Length > 0
+                            ? $"; scope modifiers: {string.Join(", ", BiddingIdentifiers.CappellettiSubAgreements)}"
                             : string.Empty) + ".");
                 }
-                var target = BiddingIdentifiers.IsConventionModifier(name) ? modifiers : canonical;
+                var target = BiddingIdentifiers.IsCappellettiSubAgreement(name) ? modifiers : canonical;
                 if (!target.Contains(name, StringComparer.OrdinalIgnoreCase))
                 {
                     target.Add(name);
@@ -496,15 +504,15 @@ namespace BridgeBidding
                 }
             }
 
-            foreach (var dependency in BiddingIdentifiers.ModifierDependencies)
+            foreach (var dependency in BiddingIdentifiers.SubAgreementDependencies)
             {
-                if (!modifiers.Contains(dependency.Modifier, StringComparer.OrdinalIgnoreCase)) continue;
+                if (!modifiers.Contains(dependency.SubAgreement, StringComparer.OrdinalIgnoreCase)) continue;
                 var companions = dependency.RequiresExactlyOneOf
                     .Count(id => canonical.Contains(id, StringComparer.OrdinalIgnoreCase));
                 if (companions != 1)
                 {
                     throw new ArgumentException(
-                        $"Convention '{dependency.Modifier}' is not an agreement of its own: it extends " +
+                        $"Convention '{dependency.SubAgreement}' is not an agreement of its own: it extends " +
                         $"the scope of exactly one of {string.Join(" or ", dependency.RequiresExactlyOneOf)}, " +
                         $"and {companions} of them were configured.");
                 }

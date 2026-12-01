@@ -143,7 +143,7 @@ public static class CappellettiDefinitions
         json.WriteStringValue("The passed hand is a trigger when the CappellettiAfterPass agreement is on, and its double is takeout of the unbid suits with no penalty rung offered; with the agreement off - the default, so every existing request is byte-identical - the natural ladder governs and the call is annotated 'Cappelletti not agreed for a passed hand' under a prefix distinct from the unsupported-gap prefix, so the annotation is not readable as a gap.");
         json.WriteStringValue("Ordinary interference is now answered by an agreed ladder in both directions: double = takeout of the unbid suits, pass = nothing to describe, new suit = natural 5+ non-forcing, cue-bid of their suit = the relay/ask made in their suit (only at or below the three level), 2NT = natural competitive invite, and over their DOUBLE the convention stays on with redouble = 10+.");
         json.WriteStringValue("The doubled and redoubled 1NT gained positions over their redouble (pass = to play, new suit = natural weak run-out 5+, 2NT = both minors run-out) and on the doubler's second turn (pass = leave it in, new suit = light natural escape). No artificial meaning is forced onto those auctions, and double-of-the-redouble is not offered because it is an illegal call.");
-        json.WriteStringValue("variantDiscriminator gained scopeModifiers[] - CappellettiAfterPass with its requiresExactlyOneOf, defaultWhenAbsent and meaning - because the token is illegal on its own and so is not advertised as a selectable convention.");
+        json.WriteStringValue("variantDiscriminator gained subAgreements[] - CappellettiAfterPass with its requiresExactlyOneOf, defaultWhenAbsent, rejectedWhen, engine-measured changesPositions and changesAuctionExamples - because the token is illegal on its own. It is NOT in BiddingIdentifiers.Conventions and so is not advertised as a selectable convention with a support value of its own; the published listedInConventionsRegistry flag states that, and is pinned by test.");
         json.WriteStringValue("trigger.engineConditions reordered to match the gate, triggersOn gained the two agreed passed-hand seats, doesNotTriggerOn now says what the doubled/reordered and passed-hand positions ARE rather than that they are unsupported, and trigger.probedPositions[] gained modelledPosition plus three new probed positions (after-pass agreement on, their double of our overcall, their bid over our relay).");
         json.WriteEndArray();
         json.WriteString("method",
@@ -185,34 +185,65 @@ public static class CappellettiDefinitions
         }
         json.WriteEndArray();
 
-        // Scope modifiers: tokens that change WHICH seats an agreement reaches rather than selecting
-        // a new agreement.  Published here, and not inside canonicalValues, because a modifier is
-        // illegal on its own and GET /bidding-options advertises every conventions[] entry as
-        // something a caller may send alone.
-        json.WriteStartArray("scopeModifiers");
-        foreach (var modifier in BiddingIdentifiers.ConventionModifiers)
+        // SUB-AGREEMENTS: tokens that change WHICH seats an agreement reaches rather than selecting
+        // a new one.  Deliberately published here and NOT inside canonicalValues[] / not in
+        // BiddingIdentifiers.Conventions: a consumer enumerates Conventions to build the list of
+        // agreements a user may choose, each with its own support value, and a sub-agreement in that
+        // list would be advertised as a standalone convention - reading support Full, because no gap
+        // list is keyed on it - and offered as a second checkbox for one agreement.
+        json.WriteStartArray("subAgreements");
+        foreach (var sub in BiddingIdentifiers.CappellettiSubAgreements)
         {
             json.WriteStartObject();
-            json.WriteString("id", modifier);
+            json.WriteString("id", sub);
+            json.WriteString("kind", "sub-agreement");
+            json.WriteString("notASelectableConvention", "true");
+            json.WriteBoolean("listedInConventionsRegistry",
+                BiddingIdentifiers.Conventions.Contains(sub, StringComparer.OrdinalIgnoreCase));
+            json.WriteString("modifies",
+                "exactly one of the Cappelletti variants; it has no calls of its own and means " +
+                "nothing on its own");
             json.WriteStartArray("requiresExactlyOneOf");
-            foreach (var required in BiddingIdentifiers.RequiresExactlyOneOf(modifier))
+            foreach (var required in BiddingIdentifiers.RequiresExactlyOneOf(sub))
                 json.WriteStringValue(required);
             json.WriteEndArray();
             json.WriteString("defaultWhenAbsent", "false");
-            json.WriteString("meaning",
-                "Whether the artificial rungs also apply to a seat that opened with Pass, defending " +
-                "an opponent's 1NT. It is a separate partnership agreement, not a setting of the " +
-                "variant: pairs differ, and applying it unasked would redefine 2C/2D for the pairs " +
-                "that never agreed it. With it off - the default - the natural/competitive ladder " +
-                "governs the passed hand and the engine annotates the call as such, which is a " +
-                "modelled answer and not a gap. With it on, the rungs apply exactly as for an " +
-                "unpassed hand for that variant, with one principled difference: the passed hand's " +
-                "DOUBLE IS TAKEOUT of the unbid suits and the penalty/values rung is never offered, " +
-                "because the pass already denied opening values.");
+            json.WriteString("defaultValueMeaning",
+                "false is what keeps every request that never sends the token byte-identical to the " +
+                "same request before the token existed: the passed hand is answered by the natural " +
+                "ladder, exactly as a pair with no convention configured.");
             json.WriteString("rejectedWhen",
-                "sent on its own, or sent with both variants: BiddingIdentifiers.IncompatiblePairs " +
-                "and BiddingIdentifiers.ModifierDependencies, both enforced by ConventionSet.Parse, " +
-                "which POST /suggest-bid surfaces as HTTP 400.");
+                "sent on its own, or sent alongside both variants. ConventionSet.Parse refuses it " +
+                "(BiddingIdentifiers.SubAgreementDependencies, enforced next to IncompatiblePairs) " +
+                "and the ConventionSet constructor refuses it a second time, so it cannot be built " +
+                "directly either; POST /suggest-bid surfaces the refusal as HTTP 400 naming the " +
+                "token. Stated here as well as in the exception so a front end can render the rule " +
+                "instead of discovering it at bid time.");
+            json.WriteStartArray("changesPositions");
+            // Engine-measured: the reachability table is replayed with and without the token and the
+            // position names that differ are what the agreement actually moves.
+            foreach (var position in Cappelletti.SubAgreementPositions(sub))
+                json.WriteStringValue(position);
+            json.WriteEndArray();
+            json.WriteStartArray("changesAuctionExamples");
+            foreach (var example in Cappelletti.SubAgreementAuctionExamples(sub))
+                json.WriteStringValue(example);
+            json.WriteEndArray();
+            json.WriteString("unreachableSeatNote",
+                "The DIRECT seat of a passed hand - P-(1NT)-(?) immediately after the opener - is not " +
+                "reachable in this engine: reaching that turn requires all four seats to have passed " +
+                "the previous round, and four passes end the auction. The sub-agreement therefore " +
+                "moves the passed-hand balancing seat, P-(1NT)-P-(P)-(?), and the published position " +
+                "list says so rather than claiming a seat the engine can never be asked to bid.");
+            json.WriteString("meaning",
+                "Whether the artificial Cappelletti rungs also apply to a seat that opened with Pass, " +
+                "defending an opponent's 1NT. It is a separate partnership agreement, not a setting of " +
+                "the variant: pairs differ, and applying it unasked would redefine 2C/2D for the pairs " +
+                "that never agreed it. Off (the default): the natural/competitive ladder governs and " +
+                "the engine annotates the call as such - a modelled answer, not a gap. On: the rungs " +
+                "apply exactly as for an unpassed hand of that variant, with one principled " +
+                "difference - the passed hand's DOUBLE IS TAKEOUT of the unbid suits and the " +
+                "penalty/values rung is never offered, because the pass already denied opening values.");
             json.WriteEndObject();
         }
         json.WriteEndArray();
