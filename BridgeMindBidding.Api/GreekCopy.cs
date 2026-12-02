@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace BridgeMindBidding.Api;
 
@@ -76,7 +77,7 @@ public static class GreekCopy
             ["balanced"] = "ισορροπημένη κατανομή",
             ["relay"] = "ρελέ",
             ["natural"] = "φυσικό",
-            ["invitational"] = "προκλητικό",
+            ["invitational"] = "προσκλητικό",
             ["preference"] = "προτίμηση",
             ["support"] = "στήριξη",
             ["overcaller"] = "παρεμβαίνων",
@@ -326,13 +327,43 @@ public static class GreekCopy
     /// </summary>
     /// <param name="overrideKey">"continuationKey|callName", or a distinguishing suffix the
     /// caller supplies when the same call name carries two different meanings in one block.</param>
+    /// <param name="engineShows">
+    /// The node's own engine-authored `shows` string, used for ONE purpose: to stop this sentence
+    /// contradicting the data printed beside it. FIXED 2026-12-02 for a reported defect where 26
+    /// nodes published e.g. `shows: "0-9 points | 3+ H"` while the Greek said "no named
+    /// distribution". The two structured lists can legitimately be empty when the engine states the
+    /// meaning through its call DESCRIPTIONS rather than through ShowHand()
+    /// (CappellettiDefinitions.cs:1826 floors SuitsShown at PromisedLengthFloor=3, and ShowHand()
+    /// yields nothing at all for a descriptor-only node), and in that case asserting "nothing is
+    /// named" is false. Nothing is translated out of `engineShows` and no meaning is inferred from
+    /// it: it is only tested for naming a distribution, so the honest fallback is to say that the
+    /// engine's own description carries the meaning instead of claiming silence.
+    /// </param>
     public static string Compose(string overrideKey, string callName, IReadOnlyList<string> suitsShown,
-                                 int? pointsMin, int? pointsMax, bool forcing1Round, bool forcingToGame)
+                                 int? pointsMin, int? pointsMax, bool forcing1Round, bool forcingToGame,
+                                 string? engineShows = null)
     {
         if (CallOverrides.TryGetValue(overrideKey, out var text)) return text;
 
+        // Does the engine's own description name a shape or a strength, even though the measured
+        // lists are empty?  Only a suit MARKER or a numeric range counts. Deliberately narrow: a
+        // prose description with no suit and no numbers must NOT suppress the honest "this rung
+        // fires when nothing else fits" clause, or the fix would silence a true statement to make a
+        // false one disappear.
+        var engineNamesSomething = !string.IsNullOrWhiteSpace(engineShows) && (
+            Regex.IsMatch(engineShows, "[\u2660\u2665\u2666\u2663]") ||
+            Regex.IsMatch(engineShows, @"(?<![A-Za-z])[SHDC](?![A-Za-z])") ||
+            Regex.IsMatch(engineShows, @"\d\s*\+\s*(?![A-Za-z])") ||
+            Regex.IsMatch(engineShows, @"\d\s*[-–]\s*\d+"));
+
         var parts = new List<string>();
         if (callName == "Pass") parts.Add("Πάσο");
+        else if (suitsShown.Count == 0 && engineNamesSomething)
+        {
+            // Do not claim "no named distribution" when the same node says otherwise.
+            parts.Add("Το νόημα της δήλωσης το ορίζει η ίδια η περιγραφή της μηχανής (βλ. «shows» " +
+                      "αυτού του κόμβου), όχι ξεχωριστά μετρημένο σχήμα");
+        }
         else parts.Add($"Δείχνει {DescribeSuits(suitsShown)}");
 
         if (pointsMin != null)
@@ -345,8 +376,9 @@ public static class GreekCopy
         else if (forcingToGame) parts.Add("Επιτακτικό μέχρι Μανς");
         else parts.Add("μη επιτακτικό");
 
-        // No measured shape or strength: say so rather than inventing a meaning.
-        if (suitsShown.Count == 0 && pointsMin == null)
+        // No measured shape or strength, AND the engine's description names nothing either: only
+        // then is "this rung fires when no other fits" the true statement.
+        if (suitsShown.Count == 0 && pointsMin == null && !engineNamesSomething)
         {
             parts.Add("χωρίς δική του απαίτηση σε φύλλα: είναι το σκαλοπάτι που απαντά όταν κανένα " +
                       "άλλο δεν ταιριάζει");

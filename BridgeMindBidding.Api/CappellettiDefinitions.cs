@@ -786,7 +786,7 @@ public static class CappellettiDefinitions
                 json.WriteString("short", GreekCopy.Compose(
                     cont.Key + "|" + (call.GreekKey ?? (call.IsRelayAsk ? "relay" : call.Name)),
                     call.Name, call.SuitsShown,
-                    call.PointsMin, call.PointsMax, call.Forcing1Round, call.ForcingToGame));
+                    call.PointsMin, call.PointsMax, call.Forcing1Round, call.ForcingToGame, call.Shows));
                 json.WriteEndObject();
                 json.WriteEndObject();
 

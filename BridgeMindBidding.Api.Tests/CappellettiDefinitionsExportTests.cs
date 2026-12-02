@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using BridgeBidding;
 using BridgeMindBidding.Api;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -1111,4 +1112,71 @@ public class CappellettiDefinitionsExportTests
            .Single(v => v.GetProperty("id").GetString() == variantId)
            .GetProperty("continuations").EnumerateArray()
            .Single(b => b.GetProperty("key").GetString() == key);
+
+    /// <summary>
+    /// A node must not contradict the data printed beside it.
+    ///
+    /// WHY. Reported against this export: 26 call nodes published a Greek description saying, in
+    /// effect, "shows no named distribution", while their own `shows` field on the very same node
+    /// named `3+ ♥`, `5+ ♣`, `0-9 points` and so on. The claim was not merely unhelpful — it denied
+    /// the assertion one field away. It happened because the Greek sentence was composed from the
+    /// MEASURED lists (`suitsShown`, `pointsMin`), and `CappellettiDefinitions` fills those from
+    /// `ShowHand()`, which returns nothing for a node whose meaning the engine carries in its call
+    /// DESCRIPTIONS instead. So the structured lists were empty, the composer took that as
+    /// "nothing is named", and the document said both things at once.
+    ///
+    /// This arm iterates every node with an `explanation.el` and requires: if the Greek asserts that
+    /// no distribution is named, the node's own data must not name one. It is written as the
+    /// contradiction rather than as an expected count, so it holds whatever the copy says and turns
+    /// red the moment a future node re-introduces it — including a node added for a position nobody
+    /// thought to check.
+    /// </summary>
+    [TestMethod]
+    public void Export_NeverContradictsItsOwnDataWithSilentShapeCopy()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(GoldenPath()));
+        var offenders = new List<string>();
+        var honestSilences = 0;
+
+        void Visit(JsonElement node, string path)
+        {
+            if (node.ValueKind == JsonValueKind.Object)
+            {
+                if (node.TryGetProperty("explanation", out var ex) &&
+                    ex.TryGetProperty("el", out var el) &&
+                    el.TryGetProperty("short", out var shortEl))
+                {
+                    var greek = shortEl.GetString() ?? "";
+                    if (greek.Contains("\u03ba\u03b1\u03bc\u03af\u03b1 \u03ba\u03b1\u03c4\u03bf\u03bd\u03bf\u03bc\u03b1\u03b6\u03cc\u03bc\u03b5\u03bd\u03b7"))
+                    {
+                        // "no named distribution" is only true when nothing on this node names one.
+                        var shows = node.TryGetProperty("shows", out var s) ? s.GetString() ?? "" : "";
+                        var suitsShown = node.TryGetProperty("suitsShown", out var ss)
+                            ? ss.EnumerateArray().Select(x => x.GetString()).ToList()
+                            : new List<string?>();
+                        var namesOne = suitsShown.Count > 0
+                            || Regex.IsMatch(shows, "[\u2660\u2665\u2666\u2663]")
+                            || Regex.IsMatch(shows, @"(?<![A-Za-z])[SHDC](?![A-Za-z])")
+                            || Regex.IsMatch(shows, @"\d\s*\+\s*(?![A-Za-z])")
+                            || Regex.IsMatch(shows, @"\d\s*[-–]\s*\d+");
+                        if (namesOne) offenders.Add($"{path}: el says no named distribution while shows=\"{shows}\" suitsShown=[{string.Join(",", suitsShown)}]");
+                        else honestSilences++;
+                    }
+                }
+                foreach (var p in node.EnumerateObject()) Visit(p.Value, $"{path}.{p.Name}");
+            }
+            else if (node.ValueKind == JsonValueKind.Array)
+            {
+                var i = 0;
+                foreach (var item in node.EnumerateArray()) { Visit(item, $"{path}[{i}]"); i++; }
+            }
+        }
+
+        Visit(doc.RootElement, "document");
+
+        Assert.AreEqual(0, offenders.Count,
+            "the Greek copy denies what the same node asserts:\n  " + string.Join("\n  ", offenders));
+        Assert.IsTrue(honestSilences < 26,
+            "the arm is inert: it found the old 26-node population unchanged");
+    }
 }
