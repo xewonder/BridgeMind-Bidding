@@ -236,14 +236,18 @@ namespace BridgeBidding
 
 				Shows(Bid._2NT, Balanced, HighCardPoints(18, 19), Points(19, 20)),
 
-				Shows(Bid._2C, IsNewSuit, Shape(4, 6), Points(12, 16)),
-				Shows(Bid._2D, IsNewSuit, Shape(4, 6), Points(12, 16)),
-				Shows(Bid._2H, IsNewSuit, Shape(4, 6), Points(12, 16)),
-
+				// GAME 640: with a minimum opener the six-card suit is the rebid, and it must outrank
+				// showing a four-card second suit.  These rungs used to sit below the new-suit rungs, so
+				// A5.KJT542.K.QJT3 (six hearts, four clubs) answered partner's 1NT with 2C instead of 2H.
+				// Rebid first; a hand with no six-card suit still falls through to the new-suit rungs.
 				Shows(Bid._2C, IsRebid, Shape(6, 11), Points(12, 16)),
 				Shows(Bid._2D, IsRebid, Shape(6, 11), Points(12, 16)),
 				Shows(Bid._2H, IsRebid, Shape(6, 11), Points(12, 16)),
-				Shows(Bid._2S, IsRebid, Shape(6, 11), Points(12, 16))
+				Shows(Bid._2S, IsRebid, Shape(6, 11), Points(12, 16)),
+
+				Shows(Bid._2C, IsNewSuit, Shape(4, 6), Points(12, 16)),
+				Shows(Bid._2D, IsNewSuit, Shape(4, 6), Points(12, 16)),
+				Shows(Bid._2H, IsNewSuit, Shape(4, 6), Points(12, 16))
 
 			);
 			return choices;
@@ -272,8 +276,24 @@ namespace BridgeBidding
 
 		public static PositionCalls ResponderBidNT(PositionState ps)
 		{
-			// TODO: Think about these NT bids.
-			return ps.PairState.BiddingSystem.GetPositionCalls(ps);
+			// GAME 640: after partner answers our opening with 1NT in competition, a minimum opener
+			// with a six-card suit must rebid it (A5.KJT542.K.QJT3 rebids 2H, not Pass).  This used to
+			// delegate straight to the generic competitive ladder, which has fit-raises and pair-point
+			// NT bids but no natural "rebid my six-card suit" rung, so nothing matched and it passed.
+			// Offer the six-card rebid ahead of that ladder.  The rebid is declared first so it wins
+			// over a new four-card minor; a hand with no six-card suit matches none of these rungs and
+			// falls through to the competitive ladder exactly as before.  Cappelletti cannot apply here
+			// (it needs the OPPONENTS to have opened 1NT; this is our opening), so the ladder below is
+			// the same one GetPositionCalls routes this position to.
+			var choices = new PositionCalls(ps);
+			choices.AddRules(
+				Shows(Bid._2C, IsRebid, Shape(6, 11), Minimum),
+				Shows(Bid._2D, IsRebid, Shape(6, 11), Minimum),
+				Shows(Bid._2H, IsRebid, Shape(6, 11), Minimum),
+				Shows(Bid._2S, IsRebid, Shape(6, 11), Minimum)
+			);
+			choices.AddRules(Compete.CompBids(ps));
+			return choices;
 		}
 
 		public static PositionCalls ResponderRaisedMinor(PositionState ps)
