@@ -120,9 +120,9 @@ namespace BridgeBidding
 			return choices[Call.Pass];
 		}
 
-		// Not implemented.  The default system token is the registry's canonical default rather
-		// than "SAYC": BiddingIdentifiers.CanonicalSystem refuses "SAYC", so advertising it as a
-		// default here would name a token the library rejects the moment these are implemented.
+		// Not implemented.  The default system token is the registry's canonical default.
+		// "SAYC" is a distinct selectable system (BiddingIdentifiers.SAYC), not an alias for the
+		// default, so it is accepted here exactly as TwoOverOneGameForce and PrecisionClub are.
 		public static string[] ExplainHistory(string deal, string auction, string nsSystem = BiddingIdentifiers.TwoOverOneGameForce, string ewSystem = BiddingIdentifiers.TwoOverOneGameForce)
 		{
 			throw new NotImplementedException();

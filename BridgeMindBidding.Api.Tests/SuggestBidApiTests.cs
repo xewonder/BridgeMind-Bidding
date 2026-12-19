@@ -78,7 +78,7 @@ namespace BridgeMindBidding.Api.Tests
         [DataRow("{\"deal\":\"N:72.KQJ95.AK.952 - - -\",\"vulnerable\":\"NS\"}", DisplayName = "Too few cards in hand")]
         [DataRow("{\"deal\":\"" + SampleDeal + "\",\"vulnerable\":\"None\",\"auction\":\"1H Joker\"}", DisplayName = "Invalid call token")]
         [DataRow("{\"deal\":\"" + SampleDeal + "\",\"vulnerable\":\"None\",\"auction\":\"1NT Pass 2C Pass 1H\"}", DisplayName = "Bid below the contract")]
-        [DataRow("{\"deal\":\"" + SampleDeal + "\",\"vulnerable\":\"None\",\"auction\":\"1NT Pass\",\"bidSystemNS\":\"SAYC\"}", DisplayName = "Unsupported bidding system")]
+        [DataRow("{\"deal\":\"" + SampleDeal + "\",\"vulnerable\":\"None\",\"auction\":\"1NT Pass\",\"bidSystemNS\":\"BogusSystem\"}", DisplayName = "Unsupported bidding system")]
         [DataRow("{\"deal\": \"N:AKJ7.QJ2", DisplayName = "Truncated JSON")]
         public async Task InvalidInput_ReturnsBadRequestWithoutLeakingInternals(string body)
         {

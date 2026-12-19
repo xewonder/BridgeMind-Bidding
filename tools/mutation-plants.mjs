@@ -162,12 +162,12 @@ const PLANTS = [
     filter: 'FullyQualifiedName~System_ResolvesToThePrecision|FullyQualifiedName~PrecisionIsSelectableAsABiddingSystem',
   },
   {
-    name: 'SAYC silently accepted as an alias for the standard system',
-    guards: 'Config_SystemRegistryRejectsSystemsThisBuildCannotBid, the API Unsupported-bidding-system case, and the published rejected-token list',
-    file: 'BridgeBidder/BiddingConfiguration.cs',
-    find: 'if (Matches(trimmed, TwoOverOneGameForce)) return TwoOverOneGameForce;',
-    repl: 'if (Matches(trimmed, TwoOverOneGameForce) || Matches(trimmed, "SAYC")) return TwoOverOneGameForce;',
-    filter: 'FullyQualifiedName~Config_SystemRegistryRejects|FullyQualifiedName~InvalidInput_ReturnsBadRequest|FullyQualifiedName~EveryRejectedTokenIsActuallyRejectedAsBadRequest',
+    name: 'SAYC silently routed to the 2/1 structure instead of its own system',
+    guards: 'Config_SaycResolvesToTheSaycBiddingSystemForOnePartnershipOnly',
+    file: 'BridgeBidder/BiddingState.cs',
+    find: 'case BiddingIdentifiers.SAYC:\n                    return new Sayc();',
+    repl: 'case BiddingIdentifiers.SAYC:\n                    return new LCStandard();',
+    filter: 'FullyQualifiedName~Config_SaycResolvesToTheSaycBiddingSystem',
   },
   // ── GET /bidding-options: the descriptor must not be able to drift from the engine ──────
   // These four plant the two failures the endpoint exists to prevent: advertising an identifier
@@ -200,12 +200,12 @@ const PLANTS = [
     filter: 'FullyQualifiedName~CappellettiVariantsAdvertiseMutualIncompatibilityAndTheHamiltonAlias',
   },
   {
-    name: 'descriptor publishes SAYC as a selectable system',
-    guards: 'SaycIsAdvertisedAsRejectedAndIsNeverSelectable and EveryAdvertisedSystemIdentifierAndAliasIsAcceptedBySuggestBid',
-    file: 'BridgeMindBidding.Api/Models.cs',
-    find: 'BiddingIdentifiers.SelectableSystems\n            .Select(id => new SystemDescriptor(',
-    repl: 'BiddingIdentifiers.SelectableSystems.Concat(new[] { "SAYC" })\n            .Select(id => new SystemDescriptor(',
-    filter: 'FullyQualifiedName~SaycIsAdvertisedAsRejectedAndIsNeverSelectable|FullyQualifiedName~EveryAdvertisedSystemIdentifierAndAliasIsAcceptedBySuggestBid',
+    name: 'SAYC advertised as fully supported despite its named gaps',
+    guards: 'SaycIsAdvertisedAsSelectableWithItsGapsNamed',
+    file: 'BridgeBidder/Sayc/Sayc.cs',
+    find: 'GapResponderLaterCalls,\n            GapOpenerLaterCalls,\n            GapSlamExploration,\n            GapUndefined,',
+    repl: '// gaps hidden: GapResponderLaterCalls, GapOpenerLaterCalls, GapSlamExploration, GapUndefined,',
+    filter: 'FullyQualifiedName~SaycIsAdvertisedAsSelectableWithItsGapsNamed',
   },
 
   // ── Precision responses to the limited openings, and the opener's rebid after them ──────

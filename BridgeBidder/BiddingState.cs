@@ -70,13 +70,14 @@ namespace BridgeBidding
 
         // Resolves a partnership's configured bidding system.  Null/empty and the legacy
         // "LC-Basic" name mean the library default; "TwoOverOneGameForce" names that same
-        // default explicitly, and "PrecisionClub" (alias "Precision") selects the Precision
-        // opening structure.  Every accepted token is listed in BiddingIdentifiers.Systems.
-        // "SAYC" is deliberately NOT one of them: this library implements a single standard
-        // structure and does not claim that structure is SAYC, so the token is refused rather
-        // than aliased.  An unknown identifier throws rather than silently bidding a system
-        // the caller did not ask for - a front end that offers a system it cannot actually
-        // get is worse than one that reports the gap.
+        // default explicitly, "PrecisionClub" (alias "Precision") selects the Precision
+        // opening structure, and "SAYC" selects the Standard American Yellow Card structure.
+        // Every accepted token is listed in BiddingIdentifiers.Systems.  SAYC is its OWN system,
+        // not an alias for the default: the two bid different agreements, so the token is routed
+        // to a distinct Sayc instance rather than collapsed onto LCStandard.  An unknown
+        // identifier throws rather than silently bidding a system the caller did not ask for - a
+        // front end that offers a system it cannot actually get is worse than one that reports the
+        // gap.
         private static IBiddingSystem GetBidSystem(string bidSystem)
         {
             if (string.IsNullOrEmpty(bidSystem) || bidSystem == BiddingIdentifiers.LCBasic)
@@ -89,6 +90,8 @@ namespace BridgeBidding
                     return new LCStandard();
                 case BiddingIdentifiers.PrecisionClub:
                     return new PrecisionClub();
+                case BiddingIdentifiers.SAYC:
+                    return new Sayc();
                 default:
                     throw new ArgumentException($"Unknown bidding system {bidSystem}.");
             }

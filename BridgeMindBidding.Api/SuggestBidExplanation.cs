@@ -36,7 +36,7 @@ public static class SuggestBidExplanation
 
         var meaning = MeasureMeaning(details);
 
-        var systemGap = PrecisionClub.GapNameOf(details);
+        var systemGap = SystemGapOf(systemForPair, details);
         var system = new AgreementApplicabilityDescriptor(
             Id: systemForPair,
             Pair: pair,
@@ -75,6 +75,19 @@ public static class SuggestBidExplanation
             OutsideSelectedConvention: outsideSelectedConvention,
             Caveats: caveats);
     }
+
+    /// <summary>
+    /// The named gap stamped on the returned call by the acting partnership's SYSTEM, or null
+    /// when the call is part of that system (or the system reports no gaps).  Dispatched by the
+    /// canonical system identifier so each system reads its OWN stamp: Precision and SAYC each
+    /// have a distinct unsupported-continuation prefix, and the standard structure reports none.
+    /// </summary>
+    private static string? SystemGapOf(string systemId, CallDetails details) => systemId switch
+    {
+        BiddingIdentifiers.PrecisionClub => PrecisionClub.GapNameOf(details),
+        BiddingIdentifiers.SAYC => Sayc.GapNameOf(details),
+        _ => null,
+    };
 
     private static AgreementApplicabilityDescriptor DescribeConvention(
         string id, ConventionSet selectedSet, string pair, PositionState ps, CallDetails details)
@@ -209,7 +222,8 @@ public static class SuggestBidExplanation
         var hasMeaningConvention = details.Annotations.Any(a =>
             a.Type == CallAnnotation.AnnotationType.Convention &&
             !a.Text.StartsWith(UserText.CappellettiUnsupported, StringComparison.Ordinal) &&
-            !a.Text.StartsWith(UserText.PrecisionUnsupported, StringComparison.Ordinal));
+            !a.Text.StartsWith(UserText.PrecisionUnsupported, StringComparison.Ordinal) &&
+            !a.Text.StartsWith(UserText.SaycUnsupported, StringComparison.Ordinal));
         var promisesBidSuit = denomination != null && denomination != "NoTrump" &&
                               suitsShown.Contains(denomination, StringComparer.Ordinal);
 

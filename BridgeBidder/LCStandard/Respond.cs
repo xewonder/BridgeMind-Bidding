@@ -345,7 +345,10 @@ namespace BridgeBidding
         }
 
 
-        private static PositionCalls OppsInterferred(PositionState ps, Suit openSuit)
+        // Public so the sibling SAYC system can reuse the same natural competitive responses over
+        // an opponent's intervention; the immediate bids are system-agnostic.  Visibility only -
+        // no behaviour change for the standard structure.
+        public static PositionCalls OppsInterferred(PositionState ps, Suit openSuit)
         {
             if (ps.RHO.Doubled)
             {

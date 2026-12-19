@@ -82,8 +82,8 @@ namespace BridgeBidding
         private static PositionCalls OpenerRebidPositiveResponse(PositionState ps)
         {
             var choices = new PositionCalls(ps);
-            choices.AddRules(Blackwood.InitiateConvention);
-            choices.AddRules(Gerber.InitiateConvention);
+            choices.AddRules(SaycSlam.BlackwoodFor);
+            choices.AddRules(SaycSlam.GerberFor);
             choices.AddRules(
                 // Highest priority is to support responder's suit...
                 PartnerBids(Responder2ndBid),
@@ -112,8 +112,8 @@ namespace BridgeBidding
         private static PositionCalls Responder2ndBid(PositionState ps)
         {
             var choices = new PositionCalls(ps);
-            choices.AddRules(Blackwood.InitiateConvention);
-            choices.AddRules(Gerber.InitiateConvention);
+            choices.AddRules(SaycSlam.BlackwoodFor);
+            choices.AddRules(SaycSlam.GerberFor);
             choices.AddRules(new CallFeature[]
             {
                 PartnerBids(OpenerPlaceContract),
@@ -146,7 +146,7 @@ namespace BridgeBidding
         private static IEnumerable<CallFeature> OpenerPlaceContract(PositionState ps)
         {
             var bids = new List<CallFeature>();
-            bids.AddRange(Blackwood.InitiateConvention(ps));
+            bids.AddRange(SaycSlam.BlackwoodFor(ps));
             // TODO: Perhaps gerber too???  Not sure...
             bids.AddRange( new CallFeature[] 
             {

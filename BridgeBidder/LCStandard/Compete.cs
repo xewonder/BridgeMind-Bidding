@@ -20,8 +20,10 @@ namespace BridgeBidding
         public static IEnumerable<CallFeature> CompBids(PositionState ps)
         {
             var bids = new List<CallFeature>();
-            bids.AddRange(Blackwood.InitiateConvention(ps));
-            bids.AddRange(Gerber.InitiateConvention(ps));
+            // System-aware slam agreements: a SAYC pair gets standard ace-asking Blackwood and
+            // no Gerber; every other system gets the 1430 ask and Gerber it always had.
+            bids.AddRange(SaycSlam.BlackwoodFor(ps));
+            bids.AddRange(SaycSlam.GerberFor(ps));
             bids.AddRange(new CallFeature[]
             {
 
@@ -58,7 +60,7 @@ namespace BridgeBidding
                 Shows(Bid._2NT, IsOppsContract, Balanced, OppsStopped, CompeteTo2NT),
 
 
-                Shows(Bid._4C, Not(Gerber.Applies), Fit8Plus, CompeteTo4),
+                Shows(Bid._4C, Not(SaycSlam.GerberApplies), Fit8Plus, CompeteTo4),
                 Shows(Bid._4D, Fit8Plus, CompeteTo4),
 
                 Shows(Bid._5C, Fit8Plus, CompeteTo5),

@@ -62,14 +62,25 @@ namespace BridgeBidding
             return choices;
         }
 
-        public static IEnumerable<CallFeature> OpenSuit(PositionState ps)
+        public static IEnumerable<CallFeature> OpenSuit(PositionState ps) =>
+            OpenSuit(ps, Respond.OneClub, Respond.OneDiamond, Respond.OneHeart, Respond.OneSpade);
+
+        // The opening structure is system-agnostic (5-card majors, prepared minors, third-seat
+        // lightening, fourth-seat rule of 15); only the RESPONSE factories differ between systems.
+        // The standard structure passes its own Respond.* factories above, so its behaviour is
+        // byte-identical to before this overload existed.  SAYC reuses this exact opening logic and
+        // passes SaycRespond.* instead - see SaycOpen - which is why the openings are shared rather
+        // than forked into a second copy that could drift.
+        public static IEnumerable<CallFeature> OpenSuit(PositionState ps,
+            PositionCallsFactory oneClub, PositionCallsFactory oneDiamond,
+            PositionCallsFactory oneHeart, PositionCallsFactory oneSpade)
 		{
 			var bids = new List<CallFeature>
 			{
-                PartnerBids(Bid._1C, Respond.OneClub),
-				PartnerBids(Bid._1D, Respond.OneDiamond),
-				PartnerBids(Bid._1H, Respond.OneHeart),
-				PartnerBids(Bid._1S, Respond.OneSpade),
+                PartnerBids(Bid._1C, oneClub),
+				PartnerBids(Bid._1D, oneDiamond),
+				PartnerBids(Bid._1H, oneHeart),
+				PartnerBids(Bid._1S, oneSpade),
 
 /*
 				// 2-level opening in 4th seat is strong, like a 1 level
@@ -160,7 +171,9 @@ namespace BridgeBidding
 			};
 		}
 
-		private static List<CallFeature> OpenSuitWeak(PositionState ps)
+		// Public so the sibling SAYC system reuses the same weak-opening structure (the weak two
+		// and preempt ranges and their responses are system-agnostic).  Visibility only.
+		public static List<CallFeature> OpenSuitWeak(PositionState ps)
 		{
 			var rules = new List<CallFeature>();
 			rules.Add(PartnerBids(Respond.WeakOpen));

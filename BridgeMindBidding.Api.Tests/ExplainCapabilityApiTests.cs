@@ -911,7 +911,9 @@ namespace BridgeMindBidding.Api.Tests
             }
 
             var rejected = options.GetProperty("rejectedTokens").EnumerateArray().ToList();
-            Assert.IsTrue(rejected.Count >= 2);
+            // SAYC is now implemented and selectable, so the legacy LC-Basic tag is the remaining
+            // deliberately-refused token.  At least one refusal must still be published.
+            Assert.IsTrue(rejected.Count >= 1);
             foreach (var token in rejected)
             {
                 Assert.AreEqual(JsonValueKind.String, token.GetProperty("token").ValueKind);

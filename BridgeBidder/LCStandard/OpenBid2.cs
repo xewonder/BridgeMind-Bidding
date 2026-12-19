@@ -307,7 +307,7 @@ namespace BridgeBidding
 		public static PositionCalls ResponderRaisedMajor(PositionState ps)
 		{
 			var choices = new PositionCalls(ps);
-			choices.AddRules(Blackwood.InitiateConvention);
+			choices.AddRules(SaycSlam.BlackwoodFor);
 			choices.AddRules(
 				// TODO: These are not reall game invitations...
 				PartnerBids(Bid._3H, RespondBid2.OpenerInvitedGame),

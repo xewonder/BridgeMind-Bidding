@@ -249,9 +249,7 @@ public sealed record BiddingOptionsResponse(
                 SupportDerivation,
                 BiddingIdentifiers.UnsupportedContinuationsForSystem(id).Length,
                 "BridgeBidding.BiddingIdentifiers.UnsupportedContinuationsForSystem -> " +
-                (id == BiddingIdentifiers.PrecisionClub
-                    ? "BridgeBidding.PrecisionClub.ReportedGaps"
-                    : "(none: this system reports no gaps)"),
+                GapSourceForSystem(id),
                 BiddingIdentifiers.UnsupportedContinuationsForSystem(id),
                 Note: null))
             .ToList(),
@@ -312,6 +310,18 @@ public sealed record BiddingOptionsResponse(
 
     private static string SupportForSystem(string canonicalSystemId) =>
         BiddingIdentifiers.SupportForSystem(canonicalSystemId).ToString().ToLowerInvariant();
+
+    /// <summary>
+    /// The engine member a system's gap list is read from, named so a consumer can verify the
+    /// published list rather than trust it.  Each partially supported system names its OWN
+    /// ReportedGaps array; a system that reports no gaps says so.
+    /// </summary>
+    private static string GapSourceForSystem(string canonicalSystemId) => canonicalSystemId switch
+    {
+        BiddingIdentifiers.PrecisionClub => "BridgeBidding.PrecisionClub.ReportedGaps",
+        BiddingIdentifiers.SAYC => "BridgeBidding.Sayc.ReportedGaps",
+        _ => "(none: this system reports no gaps)",
+    };
 
     private static string SupportForConvention(string canonicalConventionId) =>
         BiddingIdentifiers.SupportForConvention(canonicalConventionId).ToString().ToLowerInvariant();

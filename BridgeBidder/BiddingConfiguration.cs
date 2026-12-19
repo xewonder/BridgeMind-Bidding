@@ -38,6 +38,14 @@ namespace BridgeBidding
         public const string Precision = "Precision";
 
         /// <summary>
+        /// Standard American Yellow Card: five-card majors, 15-17 1NT, strong 2C, weak twos,
+        /// 10+ non-game-forcing two-level responses, a non-forcing 1NT over a major, strong jump
+        /// shifts, natural 2NT and standard ace-asking Blackwood.  A DISTINCT selectable system,
+        /// not an alias for <see cref="TwoOverOneGameForce"/>.
+        /// </summary>
+        public const string SAYC = "SAYC";
+
+        /// <summary>
         /// Flipped to true by the commit that implements the Precision opening structure.
         /// While it is false, "PrecisionClub" is rejected by <see cref="CanonicalSystem"/> and
         /// is not listed in <see cref="SelectableSystems"/>, so the identifier is never
@@ -47,20 +55,39 @@ namespace BridgeBidding
         public static readonly bool PrecisionImplemented = true;
 
         /// <summary>
+        /// The same honesty switch for SAYC.  While false, "SAYC" is rejected rather than aliased
+        /// onto the standard structure, so the engine never promises agreements it does not bid.
+        /// Flipped true by the commit that implements the SAYC response/rebid structure.
+        /// </summary>
+        public static readonly bool SaycImplemented = true;
+
+        /// <summary>
         /// The identifiers that denote a DISTINCT selectable system this build can bid.
         /// Aliases collapse onto their canonical name (see <see cref="CanonicalSystem"/>).
         /// </summary>
-        public static readonly string[] SelectableSystems = PrecisionImplemented
-            ? new[] { TwoOverOneGameForce, PrecisionClub }
-            : new[] { TwoOverOneGameForce };
+        public static readonly string[] SelectableSystems = BuildSelectableSystems();
+
+        private static string[] BuildSelectableSystems()
+        {
+            var systems = new List<string> { TwoOverOneGameForce };
+            if (PrecisionImplemented) systems.Add(PrecisionClub);
+            if (SaycImplemented) systems.Add(SAYC);
+            return systems.ToArray();
+        }
 
         /// <summary>
         /// Every accepted system token, including aliases, so a caller can validate against
         /// one array instead of duplicating the list.
         /// </summary>
-        public static readonly string[] Systems = PrecisionImplemented
-            ? new[] { TwoOverOneGameForce, PrecisionClub, Precision }
-            : new[] { TwoOverOneGameForce };
+        public static readonly string[] Systems = BuildSystems();
+
+        private static string[] BuildSystems()
+        {
+            var systems = new List<string> { TwoOverOneGameForce };
+            if (PrecisionImplemented) { systems.Add(PrecisionClub); systems.Add(Precision); }
+            if (SaycImplemented) systems.Add(SAYC);
+            return systems.ToArray();
+        }
 
         // ── Conventions ────────────────────────────────────────────────────────
         /// <summary>Standard Cappelletti (also called Hamilton) over an opponent's 1NT.</summary>
@@ -147,9 +174,12 @@ namespace BridgeBidding
         /// Collapses an alias onto the canonical identifier.  Returns null when the token
         /// is not a system this build can bid.
         ///
-        /// "SAYC" deliberately returns null rather than aliasing onto TwoOverOneGameForce:
-        /// the library implements one standard structure, and treating SAYC as a synonym for
-        /// it would let a front end offer agreements the engine does not actually bid.
+        /// "SAYC" resolves to its OWN canonical identifier (<see cref="SAYC"/>), never to
+        /// TwoOverOneGameForce: the two structures bid different agreements (a non-forcing 1NT
+        /// over a major, 10+ non-GF two-level responses, strong jump shifts, standard Blackwood),
+        /// and aliasing one onto the other would let a front end offer agreements the engine does
+        /// not bid under that name.  While <see cref="SaycImplemented"/> is false the token is
+        /// refused rather than aliased.
         /// </summary>
         public static string CanonicalSystem(string systemId)
         {
@@ -158,6 +188,7 @@ namespace BridgeBidding
             if (Matches(trimmed, TwoOverOneGameForce)) return TwoOverOneGameForce;
             if (PrecisionImplemented && Matches(trimmed, PrecisionClub)) return PrecisionClub;
             if (PrecisionImplemented && Matches(trimmed, Precision)) return PrecisionClub;
+            if (SaycImplemented && Matches(trimmed, SAYC)) return SAYC;
             return null;
         }
 
@@ -211,9 +242,6 @@ namespace BridgeBidding
         /// </summary>
         public static readonly (string Token, string Reason)[] RejectedTokens =
         {
-            ("SAYC",
-             "This library implements one standard structure, TwoOverOneGameForce, and does not claim " +
-             "that structure is SAYC. Send TwoOverOneGameForce."),
             (LCBasic,
              "A legacy PBN BidSystemNS/BidSystemEW tag value only. It is understood when a game is " +
              "parsed from PBN, but it is not a valid bidSystemNS/bidSystemEW request field. Send " +
@@ -298,6 +326,12 @@ namespace BridgeBidding
                 // reports, or hide one it does.  PrecisionRespondTests and BiddingOptionsApiTests
                 // both assert the two agree.
                 return global::BridgeBidding.PrecisionClub.ReportedGaps.ToArray();
+            }
+            if (canonicalSystemId == SAYC)
+            {
+                // Same rule: the engine's OWN list.  Sayc.ReportedGaps is the set of names the
+                // SAYC fall-through can attach to a call, so the descriptor cannot drift from it.
+                return global::BridgeBidding.Sayc.ReportedGaps.ToArray();
             }
             return Array.Empty<string>();
         }

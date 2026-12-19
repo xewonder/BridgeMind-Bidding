@@ -520,16 +520,54 @@ namespace TestBridgeBidder
         [TestMethod]
         public void Config_SystemRegistryRejectsSystemsThisBuildCannotBid()
         {
-            // "SAYC" is a real system the engine does not implement; accepting it as an alias
-            // for 2/1 would let a front end promise agreements that are never bid.
-            Assert.IsNull(BiddingIdentifiers.CanonicalSystem("SAYC"));
+            // An unknown token is still refused rather than silently defaulted.  "SAYC" is no
+            // longer such a token: it is implemented as its OWN system (see
+            // Config_SaycIsNotAdvertisedBeforeItIsImplemented), so it is accepted here and routed
+            // to Sayc, never aliased onto the standard structure.
             Assert.IsNull(BiddingIdentifiers.CanonicalSystem("Bogus"));
             Assert.AreEqual(BiddingIdentifiers.TwoOverOneGameForce,
                             BiddingIdentifiers.CanonicalSystem("twooveronegameforce"));
-            CollectionAssert.DoesNotContain(BiddingIdentifiers.SelectableSystems, "SAYC");
 
             Assert.ThrowsException<ArgumentException>(() =>
-                BridgeBidder.SuggestBid(Deal("N", 2, BothMajors), "None", "1NT", "SAYC", "SAYC"));
+                BridgeBidder.SuggestBid(Deal("N", 2, BothMajors), "None", "1NT", "Bogus", "Bogus"));
+        }
+
+        [TestMethod]
+        public void Config_SaycIsNotAdvertisedBeforeItIsImplemented()
+        {
+            // The same honesty switch as Precision: while the SAYC structure is absent the
+            // identifier must be rejected rather than offered (or aliased onto 2/1).  This arm
+            // goes green->red deliberately when SAYC lands, and BiddingIdentifiers.SaycImplemented
+            // is the single switch that flips both.
+            if (!BiddingIdentifiers.SaycImplemented)
+            {
+                CollectionAssert.DoesNotContain(BiddingIdentifiers.SelectableSystems, BiddingIdentifiers.SAYC);
+                Assert.IsNull(BiddingIdentifiers.CanonicalSystem("SAYC"));
+                Assert.ThrowsException<ArgumentException>(() =>
+                    BridgeBidder.SuggestBid(Deal("N", 2, BothMajors), "None", "1NT", "SAYC", "SAYC"));
+            }
+            else
+            {
+                CollectionAssert.Contains(BiddingIdentifiers.SelectableSystems, BiddingIdentifiers.SAYC);
+                Assert.AreEqual(BiddingIdentifiers.SAYC, BiddingIdentifiers.CanonicalSystem("SAYC"));
+                Assert.AreEqual(BiddingIdentifiers.SAYC, BiddingIdentifiers.CanonicalSystem("sayc"));
+                // SAYC is its OWN system, not an alias for the standard structure.
+                Assert.AreNotEqual(BiddingIdentifiers.TwoOverOneGameForce,
+                                   BiddingIdentifiers.CanonicalSystem("SAYC"));
+            }
+        }
+
+        [TestMethod]
+        public void Config_SaycResolvesToTheSaycBiddingSystemForOnePartnershipOnly()
+        {
+            var game = Game.Parse(Deal("N", 1, "KQJ9.AQT.KJ9.T87"), "None");
+            game.BidSystemNS = BiddingIdentifiers.SAYC;
+            var state = new BiddingState(game);
+            Assert.IsInstanceOfType(state.Positions[Direction.N].PairState.BiddingSystem, typeof(Sayc));
+            Assert.IsInstanceOfType(state.Positions[Direction.S].PairState.BiddingSystem, typeof(Sayc));
+            // East/West were not configured, so they keep the library default.
+            Assert.IsInstanceOfType(state.Positions[Direction.E].PairState.BiddingSystem, typeof(LCStandard));
+            Assert.IsInstanceOfType(state.Positions[Direction.W].PairState.BiddingSystem, typeof(LCStandard));
         }
 
         [TestMethod]

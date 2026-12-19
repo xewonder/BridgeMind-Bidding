@@ -81,6 +81,23 @@ namespace BridgeBidding
         // Marks a call the engine produced WITHOUT a Precision agreement behind it, so the
         // position is reported as unsupported instead of being described as part of the system.
         public static string PrecisionUnsupported = "Unsupported Precision continuation";
+        // SAYC ("BridgeMind SAYC v1") explanations.  The system shares the standard openings,
+        // 1NT/2NT structure and defensive bidding, but its responses and rebids carry their OWN
+        // agreements, so they are labelled distinctly rather than reusing the 2/1 text.
+        public static string SaycBlackwood = "Standard Blackwood";
+        public static string SaycResponse = "SAYC response";
+        public static string SaycRebid = "SAYC opener rebid";
+        public static string SaycResponderRebid = "SAYC responder second call";
+        // Marks a call the engine produced WITHOUT a SAYC agreement behind it, so the position is
+        // reported as unsupported instead of being described as part of the system.  Same device
+        // as PrecisionUnsupported: a legal call is still returned, but a caller that asks can tell
+        // which of the two it got.
+        public static string SaycUnsupported = "Unsupported SAYC continuation";
+        // The two agreements that most distinguish SAYC from the 2/1 structure, announced on the
+        // calls that carry them so a reader is never left to assume the 2/1 meaning.
+        public static string SaycNonForcing1NT = "6 to 10, non-forcing";
+        public static string SaycTwoLevelNewSuit = "10+ HCP, forcing one round (not game forcing)";
+        public static string SaycStrongJumpShift = "strong jump shift, game forcing";
         public static string OneNoTrumpRange = "15 to 17";
         public static string TransferToHearts = $"Transfer to {Suit.Hearts.ToSymbol()}";
         public static string TransferToSpades = $"Transfer to {Suit.Spades.ToSymbol()}";

@@ -218,20 +218,29 @@ namespace BridgeMindBidding.Api.Tests
         }
 
         [TestMethod]
-        public async Task SaycIsAdvertisedAsRejectedAndIsNeverSelectable()
+        public async Task SaycIsAdvertisedAsSelectableWithItsGapsNamed()
         {
-            // SAYC is the identifier callers most often send, and the registry refuses it rather
-            // than aliasing it onto the standard structure.  The descriptor must say so, and must
-            // not sneak it in as a system id or an alias.
+            // SAYC is now implemented as its OWN selectable system, not aliased onto the standard
+            // structure and not refused.  The descriptor must offer it, and because parts of the
+            // auction fall through to the generic competitive ladder it must name those gaps -
+            // "partial" without a named gap is treated as a failure, exactly as for Precision.
             var d = await GetDescriptorAsync();
 
-            Assert.IsTrue(d.Rejected.Any(r => r.Token == "SAYC"),
-                "SAYC is refused by the engine but not advertised as rejected");
+            Assert.IsFalse(d.Rejected.Any(r => r.Token == "SAYC"),
+                "SAYC is implemented but still advertised as rejected");
 
-            var advertised = d.Systems.SelectMany(s => s.Aliases.Prepend(s.Id))
-                .Concat(d.Conventions.SelectMany(c => c.Aliases.Prepend(c.Id)));
-            CollectionAssert.DoesNotContain(advertised.ToList(), "SAYC",
-                "SAYC is advertised as usable, which the engine contradicts with a 400");
+            var sayc = d.Systems.Single(s => s.Id == BiddingIdentifiers.SAYC);
+            Assert.IsTrue(sayc.Selectable, "SAYC is implemented and must be selectable");
+            Assert.AreEqual("partial", sayc.Support);
+            Assert.IsTrue(sayc.Gaps.Count > 0,
+                "SAYC is advertised as partial but names no unsupported continuation");
+            CollectionAssert.AreEquivalent(BridgeBidding.Sayc.ReportedGaps.ToList(), sayc.Gaps,
+                "the published SAYC gap list is not the list the engine reports at bid time");
+
+            // SAYC is its own id, never an alias of the standard structure or of Precision.
+            var standard = d.Systems.Single(s => s.Id == BiddingIdentifiers.TwoOverOneGameForce);
+            CollectionAssert.DoesNotContain(standard.Aliases.ToList(), "SAYC");
+            Assert.AreEqual("full", standard.Support);
 
             Assert.IsTrue(d.Systems.All(s => s.Selectable),
                 "a system was published with selectable:false; a token the engine will not bid belongs " +

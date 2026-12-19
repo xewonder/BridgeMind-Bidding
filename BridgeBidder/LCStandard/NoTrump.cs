@@ -215,7 +215,9 @@ namespace BridgeBidding
             var choices = new PositionCalls(ps);
             choices.AddRules(StaymanBidder.InitiateConvention(NTD));
             choices.AddRules(TransferBidder.InitiateConvention(NTD));
-            choices.AddRules(Gerber.InitiateConvention);
+            // Gerber is not agreed by SAYC; the gate returns no rung for a SAYC pair and the
+            // standard 4C ask for every other system.
+            choices.AddRules(SaycSlam.GerberFor);
             // TODO: Should this actually happen? Natural probs never...
             choices.AddRules(Natural1NT.Respond(NTD));
             return choices;
