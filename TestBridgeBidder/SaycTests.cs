@@ -54,5 +54,55 @@ namespace TestBridgeBidder
             // too weak for a 10+ 2-level call -> 1NT (6-10, non-forcing).
             Assert.AreEqual("1NT", Bid("N:- - 43.32.QJ432.KQ32 -", "1S Pass"));
         }
+
+        [TestMethod]
+        public void Sayc_LimitRaise_Over1S_BeatsTwoLevelNewSuit()
+        {
+            // South responds to North's 1S: 11 HCP (AQ spades=6, AJ hearts=5), 4 spades and a doubleton heart
+            // = 12 dummy points.  SAYC has no Jacoby 2NT/Bergen: the direct limit raise 3S is the agreement,
+            // not a 10+ 2C new suit on a 4-card club suit.
+            Assert.AreEqual("3S", Bid("N:- - AQ63.AJ.T83.8763 -", "1S Pass"));
+        }
+
+        [TestMethod]
+        public void Sayc_LimitRaise_Over1H_BeatsTwoLevelNewSuit()
+        {
+            // South responds to North's 1H: 10 HCP (A spades=4, AJ hearts=5, J clubs=1), 4 hearts and a doubleton
+            // diamond = 11 dummy points -> limit raise 3H, not a 10+ 2C new suit.
+            Assert.AreEqual("3H", Bid("N:- - A84.AJ75.T5.J952 -", "1H Pass"));
+        }
+
+        [TestMethod]
+        public void Sayc_MajorFirst_Over1D_NotTwoClubs()
+        {
+            // South responds to North's 1D: 14 HCP (AQ hearts=6, AKJ diamonds=8), 4 hearts and only 2 clubs.
+            // A 4-card major is shown first (1H); 2C must not steal the response without a club suit.
+            Assert.AreEqual("1H", Bid("N:- - T84.AQ85.AKJ5.74 -", "1D Pass"));
+        }
+
+        [TestMethod]
+        public void Sayc_Balanced11To12_Over1D_Is2NT_NotTwoClubs()
+        {
+            // South responds to North's 1D: 11 HCP (K spades=3, A hearts=4, J diamonds=1, K clubs=3), flat 4-3-3-3
+            // with no 4-card major -> natural invitational 2NT, not 2C on only 4 clubs.
+            Assert.AreEqual("2NT", Bid("N:- - K84.A53.J83.K952 -", "1D Pass"));
+        }
+
+        [TestMethod]
+        public void Sayc_MinorLimitRaise_Over1D_CountsDummyPoints()
+        {
+            // South responds to North's 1D: 10 HCP (AQ hearts=6, A diamonds=4), 5 diamonds and a doubleton club
+            // = 11 dummy points -> limit raise 3D.  Minor raises count dummy points, like the major raises.
+            Assert.AreEqual("3D", Bid("N:- - T73.AQ4.A9753.96 -", "1D Pass"));
+        }
+
+        [TestMethod]
+        public void Sayc_TwoClubs_Over1D_StillAvailable_WithClubSuit()
+        {
+            // Guard: the 1D priority restructure must not kill the 2C response itself.  South: 13 HCP
+            // (K spades=3, K diamonds=3, AQJ clubs=7), 5 clubs, no 4-card major, no diamond support,
+            // too strong for 2NT -> 2C (10+, forcing one round) remains the residual forcing call.
+            Assert.AreEqual("2C", Bid("N:- - K32.43.K52.AQJ65 -", "1D Pass"));
+        }
     }
 }
