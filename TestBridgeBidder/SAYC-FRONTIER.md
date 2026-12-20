@@ -20,12 +20,26 @@ Precision byte-identical.
   must stay green. (A bare `!~SAYCTests` also sweeps `SaycTests` case-insensitively — use
   the qualified form.)
 
-## Current numbers (after the 2026-12-20 fixture fix)
+## Current numbers (after the 2026-12-20 fixture fix + D/E modelling)
 
-- SAYC corpus: **901 call-level assertions, 849 match, 52 gaps.** All 52 are genuine bidding
-  positions; there are **0 file-load failures** now.
-- Non-SAYC baseline: **1296 green** (1187 TestBridgeBidder + 109 Api.Tests). Unchanged by the
-  fixture fix (SAYC fixtures are read only by the commented `SAYCTestData`).
+- SAYC corpus: **901 call-level assertions, 857 match, 44 gaps.** All 44 are genuine bidding
+  positions; there are **0 file-load failures**.
+- Non-SAYC baseline: **1303 green** = the original 1296 (1187 TestBridgeBidder + 109 Api.Tests,
+  incl. TwoOverOne + Precision) **+ 7 new SAYC pins** in `SaycTests.cs`. Shared `LCStandard/*`
+  is byte-identical (2/1 + Precision unchanged).
+
+## Modelled 2026-12-20 (SAYC-scoped, groups D + E — 8 positions)
+
+- **Group E** (`dd0fbdf`): a limit raise of a major (3M, 11-12 dummy, 4+ trumps) takes priority
+  over a 10+ two-level new suit (no Jacoby 2NT/Bergen to show the fit later); minor raises count
+  dummy points. Fixed BB1 B26/B30, BB2 B16, BB3 B24.
+- **Group D** (`9e0de0a`): over 1♦ the response priority is 4-card major first → diamond raise →
+  notrump → residual forcing 2♣. Fixed BB1 B13/B18/B31 and B27.
+- **Review-caught regression fixed** (`d7f7f81`): the residual 2♣ (no 4-card major) was stealing
+  strong jump shifts over 1♦; `StrongJumpShift` now declared before it. Pinned.
+- **7 pins** (`d8d4928` + `d7f7f81`) guard these agreements in `SaycTests.cs`.
+- Verified: baseline 1303/0, probe 857/44, **0 corpus regressions** vs the 849-pass pre-modelling
+  baseline. Mutation plants re-run pending (see constraints).
 
 ## Fixture fix applied 2026-12-20 (authoring, not engine)
 
@@ -45,9 +59,13 @@ auctions are play-practice, and one is not a meaningful bidding expectation at a
 removed from the bidding corpus (owner approved). `Overcalls.pbn` IS genuine bidding material and stays.
 `Defensive Discards.pbn` is also a play file but is inert (no auctions, loads cleanly).
 
-## The 52 gaps, grouped
+## The 44 remaining gaps, grouped
 
 Notation: `file B# seat bidN: auction → expected (actual)`. "BB1/2/3" = Bridge Basics 1/2/3.
+Groups **D and E are modelled** (see above); they are listed here for reference. The remaining
+44 are **document-only under the current constraints**: they route through the **shared**
+`LCStandard` ladder (2/1 + Precision must stay byte-identical), are genuine style/judgment
+calls (never force), are Gerber fixture agreements (A), or are complex slam judgments (B).
 
 ### A. Gerber over 1NT — 10 — DOCUMENT-ONLY, do not force
 Standard SAYC plays **4NT quantitative** over 1NT, not Gerber. These fixtures carry a
@@ -66,18 +84,20 @@ Record as gaps; do not add Gerber to SAYC to satisfy them.
 - BB1 B16 E bid1: `Pass 1C` → Pass (1D) — weak hand, do not compete.
 - BB1 B32 E bid1: `Pass 1C` → Pass (1D) — weak hand, do not compete.
 
-### D. Responses to a 1♦ opening — 3
+### D. Responses to a 1♦ opening — MODELLED 3/3 (commit 9e0de0a)
 - BB1 B13 S bid1: `1D Pass` → 1H (2C)
 - BB1 B18 W bid1: `1D Pass` → 1H (2C)
 - BB1 B31 N bid1: `1D Pass` → 2NT (2C)
 
-### E. Jump / limit / preemptive raises of partner — 6
-- BB1 B26 W bid1: `1S Pass` → 3S (2C)
-- BB1 B27 N bid1: `1D Pass` → 3D (2C)
-- BB1 B30 W bid1: `1H Pass` → 3H (2C)
-- BB3 B24 S bid1: `Pass 1S Pass` → 3S (2C)
-- BB2 B16 S bid1: `Pass 1S Pass` → 3S (2D)
-- BB2 B22 W bid1: `1S 2D` → 3S (2S) — competitive raise.
+### E. Jump / limit / preemptive raises of partner — MODELLED 5/6; 1 remaining (BB2 B22)
+- BB1 B26 W bid1: `1S Pass` → 3S (2C) — MODELLED (dd0fbdf)
+- BB1 B27 N bid1: `1D Pass` → 3D (2C) — MODELLED (9e0de0a)
+- BB1 B30 W bid1: `1H Pass` → 3H (2C) — MODELLED (dd0fbdf)
+- BB3 B24 S bid1: `Pass 1S Pass` → 3S (2C) — MODELLED (dd0fbdf)
+- BB2 B16 S bid1: `Pass 1S Pass` → 3S (2D) — MODELLED (dd0fbdf)
+- BB2 B22 W bid1: `1S 2D` → 3S (2S) — competitive raise; REMAINS. Routes through shared
+  `Respond.OppsOvercalledSuit` (simple raise precedes weak jump raise); fixing it needs a
+  shared-code reorder → out of scope under the byte-identity constraint.
 
 ### F. Third-seat opening — 1
 - BB1 B4 S bid1: `Pass Pass Pass` → 1H (2H)
@@ -126,8 +146,22 @@ Record as gaps; do not add Gerber to SAYC to satisfy them.
    corpus (owner approved), not modelling.
 4. Never force a single test by flipping an unrelated condition.
 
-## Suggested modelling order (when expansion resumes)
+## Suggested modelling order (status + what remains)
 
-E (raises) and C (weak-hand discipline) are the clearest, highest-frequency agreements; then
-D (1♦ responses) and G (game acceptance); then I/H/J/K competitive doubles/overcalls; B slam
-nuance last. Re-run the probe + baseline guard after each group.
+DONE: E (raises) and D (1♦ responses) — the clear SAYC-specific response/raise agreements,
+modelled SAYC-scoped with pins (8 positions, frontier 849→857).
+
+The remaining 44 are NOT safely modelable under the current hard constraints, and stay named
+gaps:
+- **C, F, G, H, I, J, K, L + BB2 B22** route through the **shared** `LCStandard` ladder
+  (`Open`/`Overcall`/`Advance`/`Compete`/`Respond.OppsInterferred`/`OpenBid2`/`RespondBid2`)
+  that 2/1 + Precision also use. Modelling them needs shared-code changes (breaks byte-identity)
+  or SAYC forks of the deliberately-shared defence. Many are also genuine judgment calls
+  (balancing/penalty doubles, weak-hand passing) that must never be forced.
+- **A (Gerber)** is a fixture-specific agreement; standard SAYC plays 4NT quantitative. Document-only.
+- **B (slam nuance)** is complex Blackwood-continuation judgment; high risk of regressing slam
+  tests. Left as a named gap rather than forced.
+
+To expand further, the owner would need to relax a constraint (allow a SAYC-specific competitive
+structure, or accept a shared-ladder change with 2/1 + Precision re-verification). Re-run the
+probe + baseline guard + mutation plants after any such change.
