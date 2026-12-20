@@ -308,6 +308,11 @@ namespace BridgeBidding
 		{
 			var choices = new PositionCalls(ps);
 			choices.AddRules(SaycSlam.BlackwoodFor);
+			// Slam exploration opposite a LIMIT raise comes BEFORE the game signoff: a strong opening
+			// (16+ starting points) with a fit and a side-suit control cuebids that control to invite slam
+			// cooperation, instead of signing off at 4M. A minimum opening still falls through to game.
+			// Shared by SAYC and 2/1 (both wire major raises here). See SlamTryAfterLimitRaiseTests.
+			AddSlamTryOverLimitRaise(choices, ps);
 			choices.AddRules(
 				// TODO: These are not reall game invitations...
 				PartnerBids(Bid._3H, RespondBid2.OpenerInvitedGame),
@@ -322,6 +327,46 @@ namespace BridgeBidding
 				Shows(Bid._4S, Fit8Plus, PairPoints(PairGame))
 			);
 
+			return choices;
+		}
+
+		// Partner's last call is a limit raise of the agreed major (3 of trump, showing ~10-12).
+		static readonly StaticConstraint PartnerLimitRaised = new SimpleStaticConstraint(
+			(call, ps) => ps.Partner.Bid is Bid b && b.Level == 3
+				&& ps.PairState.TrumpSuit is Suit t && b.Suit == t,
+			description: "partner's limit raise");
+
+		static void AddSlamTryOverLimitRaise(PositionCalls choices, PositionState ps)
+		{
+			if (!(ps.PairState.TrumpSuit is Suit trump)) return;
+			// Cuebid the cheapest side-suit control below game: 4C/4D always; 4H only when spades are trump
+			// (4H would be game with hearts trump). Each is forcing and shows a control in that suit.
+			var cuebids = new List<(Bid bid, Suit suit)> { (Bid._4C, Suit.Clubs), (Bid._4D, Suit.Diamonds) };
+			if (trump == Suit.Spades) cuebids.Add((Bid._4H, Suit.Hearts));
+			foreach (var (bid, suit) in cuebids)
+			{
+				if (suit == trump) continue;
+				choices.AddRules(
+					Properties(bid, SlamTryOverLimitRaise, forcing1Round: true, convention: UserText.SlamTryCuebid),
+					Shows(bid, Fit(8, trump), Points(16, 40), PartnerLimitRaised, new Control(suit))
+				);
+			}
+		}
+
+		// Responder (the limit raiser) answers opener's slam-try cuebid: a minimum signs off at game;
+		// a maximum asks for key cards so the partnership can place the slam.
+		public static PositionCalls SlamTryOverLimitRaise(PositionState ps)
+		{
+			var choices = new PositionCalls(ps);
+			if (ps.PairState.TrumpSuit is Suit trump)
+			{
+				choices.AddRules(
+					Shows(new Bid(4, trump), Fit(8, trump), Points(11, 11)),
+					Properties(Bid._4NT, Blackwood.RespondKeyCards, forcing1Round: true, convention: UserText.Blackwood),
+					Shows(Bid._4NT, Fit(8, trump), Points(12, 12))
+				);
+			}
+			choices.AddRules(Compete.CompBids(ps));
 			return choices;
 		}
 	

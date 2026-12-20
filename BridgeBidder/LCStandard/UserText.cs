@@ -8,6 +8,7 @@ namespace BridgeBidding
     {
         // Conventions
         public static string Blackwood = "Blackwood";
+        public static string SlamTryCuebid = "Slam try (control cuebid)";
         public static string Cappelletti = "Cappelletti";
         public static string ModifiedCappelletti = "Modified Cappelletti";
         // Suffixes for the Cappelletti explanations.  The variant name is prepended by the
