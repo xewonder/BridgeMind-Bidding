@@ -12,14 +12,15 @@ namespace TestBridgeBidder
     [TestClass]
     public class BiddingTests
     {
-        // SAYC v1 frontier (documented, not weakened): the SAYC corpus matches 869/923 call-level
-        // assertions against the Sayc system. (2026-12-20 fixture fix: three files gained the missing
-        // [Dealer] tag, so all 54 remaining mismatches are genuine bidding positions — 0 file-load.)
+        // SAYC v1 frontier (documented, not weakened): the SAYC corpus matches 849/901 call-level
+        // assertions against the Sayc system. (2026-12-20: fixed the missing [Dealer] tag in the malformed
+        // fixtures and removed the two card-play files — owner approved — so all 52 remaining mismatches
+        // are genuine bidding positions, 0 file-load.)
         // They are competitive rebids, passed-hand openings, raises, doubles and slam continuations
         // that Sayc v1 deliberately leaves to its named-gap fall-through (Sayc.ReportedGaps /
         // SaycUnsupported) rather than bidding a 2/1 agreement under the SAYC name. 10 are Gerber-over-1NT
         // fixture agreements (standard SAYC plays 4NT quantitative) — document-only, never force. The full
-        // classified register, the two card-play files pending removal, and the modelling constraints live
+        // classified register and the modelling constraints live
         // in SAYC-FRONTIER.md. The frontier is tracked like Precision's gaps; the exact-match corpus is
         // re-enabled as those positions are modelled. The implemented SAYC agreements are pinned by SaycTests.cs.
         // SAYCTestData is kept loaded so the frontier is one uncomment away.

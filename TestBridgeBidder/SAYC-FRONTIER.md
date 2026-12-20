@@ -22,7 +22,7 @@ Precision byte-identical.
 
 ## Current numbers (after the 2026-12-20 fixture fix)
 
-- SAYC corpus: **923 call-level assertions, 869 match, 54 gaps.** All 54 are genuine bidding
+- SAYC corpus: **901 call-level assertions, 849 match, 52 gaps.** All 52 are genuine bidding
   positions; there are **0 file-load failures** now.
 - Non-SAYC baseline: **1296 green** (1187 TestBridgeBidder + 109 Api.Tests). Unchanged by the
   fixture fix (SAYC fixtures are read only by the commented `SAYCTestData`).
@@ -34,17 +34,18 @@ the dealer to N and rejected the `W:`/`E:` deal prefix, failing the whole file t
 `Overcalls.pbn`, `Defensive Opening Leads.pbn`, `Defensive Play.pbn`. A `[Dealer]` matching
 each `[Deal]` prefix was inserted immediately before it (57 tags total; content otherwise
 byte-identical). This turned 3 file-load failures into real assertions (+25 passes, 3 new
-position gaps).
+position gaps). Of these three files, only `Overcalls.pbn` remains in the corpus; the two
+card-play files were removed (owner approved; see the corpus-hygiene finding below).
 
-**Corpus-hygiene finding (pending owner decision):** `Defensive Opening Leads.pbn` and
-`Defensive Play.pbn` are **card-play** fixtures (leads / second- / third-hand play), not
+**Corpus-hygiene finding: REMOVED 2026-12-20 (owner approved).** `Defensive Opening Leads.pbn`
+and `Defensive Play.pbn` are **card-play** fixtures (leads / second- / third-hand play), not
 bidding. Most of their games have no `[Auction]` and generate nothing; the few incidental
 auctions are play-practice, and one is not a meaningful bidding expectation at all
-(`Defensive Opening Leads B0 W bid2` expects **4D on a 1-HCP hand**). Recommend removing these
-two files from the bidding corpus. `Overcalls.pbn` IS genuine bidding material and stays.
+(`Defensive Opening Leads B0 W bid2` expects **4D on a 1-HCP hand**). These two files were
+removed from the bidding corpus (owner approved). `Overcalls.pbn` IS genuine bidding material and stays.
 `Defensive Discards.pbn` is also a play file but is inert (no auctions, loads cleanly).
 
-## The 54 gaps, grouped
+## The 52 gaps, grouped
 
 Notation: `file B# seat bidN: auction → expected (actual)`. "BB1/2/3" = Bridge Basics 1/2/3.
 
@@ -109,10 +110,8 @@ Record as gaps; do not add Gerber to SAYC to satisfy them.
 ### K. Competitive diamond auction (BB2 B31) — 3
 - N bid1: `1D X` → 3D (2D); E bid1: `1D X 3D` → 4D (4S); W bid2: `1D X 3D 4D Pass` → 4S (Pass)
 
-### L. Newly-loaded files — 3
+### L. Newly-loaded files — 1
 - Overcalls B0 E bid2: `Pass 3D 3S Pass` → 4D (Pass) — genuine overcall-advancement gap (stays).
-- Defensive Play B0 E bid3: `Pass Pass 1C Pass 1S Pass 2C Pass` → 3C (Pass) — play file, incidental.
-- Defensive Opening Leads B0 W bid2: `Pass 1H 2D 2S` → 4D (Pass) — play file, **1-HCP hand, not a meaningful bidding expectation**.
 
 ## Modelling constraints (carry into every expansion PR)
 
@@ -123,8 +122,8 @@ Record as gaps; do not add Gerber to SAYC to satisfy them.
    change run the full suite AND Bidding's own mutation plants: `node tools/mutation-plants.mjs`
    (in THIS repo — 87/87 plants reddened their guard and restored byte-identically at 4692137,
    per `tools/plant-report.txt`).
-3. Gerber group (A) is document-only. The two defensive play files (L, minus Overcalls) are
-   pending removal, not modelling.
+3. Gerber group (A) is document-only. The two defensive play files were removed from the
+   corpus (owner approved), not modelling.
 4. Never force a single test by flipping an unrelated condition.
 
 ## Suggested modelling order (when expansion resumes)
