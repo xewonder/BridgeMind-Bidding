@@ -19,6 +19,11 @@ namespace BridgeBidding
     ///   - Jacoby 2NT is NOT agreed: the 2NT response over a major is natural and invitational
     ///     (11-12), and 3NT is 13-15 balanced, to play.
     ///   - The 3NT response over a minor is 13-15 balanced.
+    ///   - A limit raise of a major (3M, 11-12 dummy points, 4+ trumps) takes PRIORITY over a
+    ///     two-level new-suit response.  Because SAYC's new suit is only 10+ (not game forcing),
+    ///     an invitational hand with a fit describes the fit immediately; there is no Jacoby 2NT
+    ///     or Bergen raise to show it later.  Stronger hands (14+ dummy) still start with a new suit.
+    ///   - Minor-suit raises count DUMMY points (like the major raises), not starting points.
     ///
     /// ══ WHAT IS DELIBERATELY SHARED ═══════════════════════════════════════════════
     /// The one-level new-suit responses (6+, forcing one round), the limit raises (2M 6-10,
@@ -96,8 +101,8 @@ namespace BridgeBidding
                     Shows(Bid._1H, Points(Respond1Level), Shape(5, 10), LongerThan(Suit.Spades)),
                     Shows(Bid._1S, Points(Respond1Level), Shape(4, 10), LongerOrEqualTo(Suit.Hearts)),
                     Properties(new[] { Bid._2C, Bid._3C, Bid._4C, Bid._5C }, OpenBid2.ResponderRaisedMinor, agreeTrump: true),
-                    Shows(Bid._2C, Points(Raise1), Shape(5), LongestMajor(3)),
-                    Shows(Bid._3C, Points(LimitRaise), Shape(5), LongestMajor(3)),
+                    Shows(Bid._2C, DummyPoints(Raise1), Shape(5), LongestMajor(3)),
+                    Shows(Bid._3C, DummyPoints(LimitRaise), Shape(5), LongestMajor(3)),
                     Shows(Bid._5C, Points(Weak5Level), Shape(7, 10)),
                     Shows(Bid._4C, Points(Weak4Level), Shape(6)),
                 });
@@ -114,8 +119,8 @@ namespace BridgeBidding
                     Shows(Bid._1H, Points(Respond1Level), Shape(5, 10), LongerThan(Suit.Spades)),
                     Shows(Bid._1S, Points(Respond1Level), Shape(4, 10), LongerOrEqualTo(Suit.Hearts)),
                     Properties(new[] { Bid._2C, Bid._3C, Bid._4C, Bid._5C }, OpenBid2.ResponderRaisedMinor, agreeTrump: true),
-                    Shows(Bid._2C, Points(Raise1), Shape(5), LongestMajor(3)),
-                    Shows(Bid._3C, Points(LimitRaise), Shape(5), LongestMajor(3)),
+                    Shows(Bid._2C, DummyPoints(Raise1), Shape(5), LongestMajor(3)),
+                    Shows(Bid._3C, DummyPoints(LimitRaise), Shape(5), LongestMajor(3)),
                     Shows(Bid._5C, Points(Weak5Level), Shape(7, 10)),
                     Shows(Bid._4C, Points(Weak4Level), Shape(6)),
                 });
@@ -146,8 +151,8 @@ namespace BridgeBidding
                 Shows(Bid._1H, Points(Respond1Level), Shape(4), Shape(Suit.Spades, 0, 4)),
                 Shows(Bid._1H, Points(Respond1Level), Shape(5, 10), LongerThan(Suit.Spades)),
                 Shows(Bid._1S, Points(Respond1Level), Shape(4, 10), LongerOrEqualTo(Suit.Hearts)),
-                Shows(Bid._2D, Points(Raise1), Shape(5), LongestMajor(3)),
-                Shows(Bid._3D, Points(LimitRaise), Shape(5), LongestMajor(3)),
+                Shows(Bid._2D, DummyPoints(Raise1), Shape(5), LongestMajor(3)),
+                Shows(Bid._3D, DummyPoints(LimitRaise), Shape(5), LongestMajor(3)),
                 Shows(Bid._5D, Points(Weak5Level), Shape(7, 10)),
                 Shows(Bid._4D, Points(Weak4Level), Shape(6)),
             });
@@ -189,6 +194,13 @@ namespace BridgeBidding
                     // SAYC: a two-level new suit is 10+, forcing ONE round (not game forcing).
                     Properties(twoLevelSuits, OpenBid2.ResponderChangedSuits, forcing1Round: true,
                                announce: UserText.SaycTwoLevelNewSuit),
+
+                    // SAYC: with 4+ hearts and limit-raise values (11-12 dummy points) the
+                    // direct limit raise is the agreement - there is no Jacoby 2NT or Bergen
+                    // raise to describe the fit, so 3H must not be stolen by a 10+ two-level
+                    // new suit.  Stronger hands (14+ dummy) still start with a new suit.
+                    Shows(Bid._3H, DummyPoints(MediumHand), Shape(4, 5)),
+
                     Shows(Bid._2C, Points(NewSuit2Level), LongerThan(Suit.Diamonds), Shape(Suit.Spades, 0, 4)),
                     Shows(Bid._2C, Points(NewSuit2Level), Shape(4), LongerOrEqualTo(Suit.Diamonds), Shape(Suit.Spades, 0, 4)),
                     Shows(Bid._2C, DummyPoints(Suit.Hearts, NewSuit2Level), LongerThan(Suit.Diamonds), Shape(Suit.Spades, 0, 4)),
@@ -198,7 +210,6 @@ namespace BridgeBidding
 
                     Properties(raises, OpenBid2.ResponderRaisedMajor, agreeTrump: true),
                     Shows(Bid._2H, DummyPoints(Raise1), Shape(3, 5)),
-                    Shows(Bid._3H, DummyPoints(MediumHand), Shape(4, 5)),
                     Shows(Bid._4H, Points(Weak4Level), Shape(5, 10)),
 
                     Properties(Bid._1S, forcing1Round: true),
@@ -253,6 +264,13 @@ namespace BridgeBidding
                     // SAYC: a two-level new suit is 10+, forcing ONE round (not game forcing).
                     Properties(twoLevelBids, OpenBid2.ResponderChangedSuits, forcing1Round: true,
                                announce: UserText.SaycTwoLevelNewSuit),
+
+                    // SAYC: with 4+ spades and limit-raise values (11-12 dummy points) the
+                    // direct limit raise is the agreement - there is no Jacoby 2NT or Bergen
+                    // raise to describe the fit, so 3S must not be stolen by a 10+ two-level
+                    // new suit.  Stronger hands (14+ dummy) still start with a new suit.
+                    Shows(Bid._3S, DummyPoints(MediumHand), Shape(4, 5)),
+
                     Shows(Bid._2C, Points(NewSuit2Level), LongerThan(Suit.Diamonds), Shape(Suit.Hearts, 0, 4)),
                     Shows(Bid._2C, Points(NewSuit2Level), Shape(4), LongerOrEqualTo(Suit.Diamonds), Shape(Suit.Hearts, 0, 4)),
                     Shows(Bid._2C, DummyPoints(Suit.Spades, NewSuit2Level), LongerThan(Suit.Diamonds), Shape(Suit.Hearts, 0, 4)),
@@ -263,7 +281,6 @@ namespace BridgeBidding
 
                     Properties(raises, OpenBid2.ResponderRaisedMajor, agreeTrump: true),
                     Shows(Bid._2S, DummyPoints(Raise1), Shape(3, 5)),
-                    Shows(Bid._3S, DummyPoints(MediumHand), Shape(4, 5)),
                     Shows(Bid._4S, Points(Weak4Level), Shape(5, 10)),
 
                     // SAYC: 1NT over a major is 6-10 NON-forcing.
