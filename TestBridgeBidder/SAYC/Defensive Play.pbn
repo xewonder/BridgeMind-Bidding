@@ -7,6 +7,7 @@
 % play a trump to prevent ruffing in dummy
 
 [Event "Lead on Defense: Trump if dummy is short with fewer trumps than declarer"]
+[Dealer "W"]
 [Deal "W:- 65.AKQ.J432.T532 QJT.T.T987.98764 -"]
 [Contract "3S"]
 [Auction "W"]
@@ -19,6 +20,7 @@ S5 -  -  -
 % If we have one trump left, we should lead it to take two of defender's trumps (if both declarer and dummy still have trump)
 
 [Event "Lead on Defense: Lead last trump if declarer and dummy aren't void"]
+[Dealer "N"]
 [Deal "N:5.AKQJ.J432.T532 QJT.T987.AKQ.987 - -"]
 [Contract "2S"]
 [Play "N"]
@@ -31,6 +33,7 @@ S5 -  -  -
 % try to win tricks quickly
 
 [Event "Lead on Defense: Win tricks quickly if dummy has long, good side suit"]
+[Dealer "N"]
 [Deal "N:65.AKQ.J432.T532 QJT.T9.AKQ87.987 - -"]
 [Contract "2S"]
 [Play "N"]
@@ -40,6 +43,7 @@ HK -  -  -
 % Prefer leading a sequence of your own
 
 [Event "Lead on Defense: 1st preference - lead own sequence"]
+[Dealer "N"]
 [Deal "N:A65.KQ6.J432.953 - - JT9.987.8765.AKJ"]
 [Contract "2S"]
 [Play "S"]
@@ -51,6 +55,7 @@ S2 S8 SA S3
 % Returning partner's initially led suit: low from three
 
 [Event "Lead on Defense: 2nd preference - return partner's suit"]
+[Dealer "N"]
 [Deal "N:65.K65.J432.T532 - - JT98.987.987.987"]
 [Contract "2NT"]
 [Play "S"]
@@ -58,6 +63,7 @@ D6 D7 DJ D5
 -  -  D2 -
 
 [Event "Lead on Defense: 2nd preference - return partner's suit (case 2)"]
+[Dealer "N"]
 [Deal "N:65.KJ6.Q432.T532 - - JT98.987.987.987"]
 [Contract "2S"]
 [Play "S"]
@@ -67,6 +73,7 @@ D3 D7 DQ D5
 % Leading dummy's weakest suit is a good fallback
 
 [Event "Lead on Defense: 3rd preference - lead dummy's weakest suit (Suit)"]
+[Dealer "N"]
 [Deal "N:A65.Q65.J.976543 - - JT9874.982.7.AKJ"]
 [Contract "2S"]
 [Play "S"]
@@ -77,6 +84,7 @@ S2 S8 SA S3
 % Ensure we don't pick trump as dummy's weakest suit
 
 [Event "Lead on Defense: 3rd preference - lead dummy's weakest suit (Suit case 2)"]
+[Dealer "N"]
 [Deal "N:8.Q53.KQ84.T7643 KT75.K7642.63.Q2 - -"]
 [Auction "N"]
 Pass Pass 1S 2D
@@ -89,6 +97,7 @@ D4 ST S4 S9
 C4 -  -  -
 
 [Event "Lead on Defense: 3rd preference - lead dummy's weakest suit (NT)"]
+[Dealer "N"]
 [Deal "N:Q652.Q652.Q652.A - - 873.J94.A94.KJT4"]
 [Contract "2NT"]
 [Play "S"]
@@ -96,6 +105,7 @@ C3 C4 CA C5
 -  -  S2 -
 
 [Event "Lead on Defense: 3rd-preference - lead dummy's weakest suit (NT case 2)"]
+[Dealer "N"]
 [Deal "N:654.K.J5432.T532 - - JT98.876.9876.87"]
 [Contract "2NT"]
 [Play "S"]
@@ -105,6 +115,7 @@ H3 H4 HK H6
 % Returning partner's initially led suit: high-low from two
 
 [Event "Lead on Defense: Returning partner's suit - high from two"]
+[Dealer "N"]
 [Deal "N:654.K65.J63.T532 - - JT98.987.987.987"]
 [Contract "2NT"]
 [Play "S"]
@@ -114,6 +125,7 @@ D6 D7 DJ D5
 % Returning partner's initially led suit: third best from four
 
 [Event "Lead on Defense: Returning partner's suit - 3rd best from four"]
+[Dealer "N"]
 [Deal "N:65.K65.JT432.532 - - JT98.987.987.987"]
 [Contract "2NT"]
 [Play "S"]
@@ -123,6 +135,7 @@ D6 D7 DT D5
 % Returning partner's initially led suit: second highest from four small (9 and under)
 
 [Event "Lead on Defense: Returning partner's suit - 2nd highest from four small"]
+[Dealer "N"]
 [Deal "N:65.K65.J5432.532 - - JT98.987.987.987"]
 [Contract "2NT"]
 [Play "S"]
@@ -134,6 +147,7 @@ D6 D7 DJ D5
 % take it.
 
 [Event "Lead on Defense: Take the setting trick"]
+[Dealer "N"]
 [Deal "N:65.K65.AK32.T532 - - JT98.987.987.987"]
 [Contract "6NT"]
 [Play "S"]
@@ -143,6 +157,7 @@ D6 D7 DK D5
 % View AQ as a sequence once the K is played (and similar positions)
 
 [Event "Lead on Defense: Top of Effective Non-Doubleton Sequence"]
+[Dealer "W"]
 [Deal "W:5.JT765.KQ.T7653 - - -"]
 [Contract "3S"]
 [Play "W"]
@@ -158,6 +173,7 @@ HT -  -  -
 % Playing low is generally best.
 
 [Event "2nd Hand Defense: Play low"]
+[Dealer "N"]
 [Deal "N:A65.JT985.J43.T4 QT9.432.KQ765.98 - -"]
 [Contract "3NT"]
 [Play "N"]
@@ -167,6 +183,7 @@ S5 -  -  S8
 % Trump in if the first card played is known to be high.
 
 [Event "2nd Hand Defense: Trump in if first card played is high"]
+[Dealer "N"]
 [Deal "N:.JT985.J432.T432 QT9.432.KQ765.98 - -"]
 [Contract "2C"]
 [Play "N"]
@@ -176,6 +193,7 @@ C2 -  -  SA
 % Trump in if dummy hasn't played and we can see they have high
 
 [Event "2nd Hand Defense: Trump in if dummy is next and has high"]
+[Dealer "N"]
 [Deal "N:.JT985.J432.T432 AT9.432.KQ765.98 - -"]
 [Contract "2C"]
 [Play "N"]
@@ -185,6 +203,7 @@ C2 -  -  S3
 % Trump in if partner is void in suit and trump
 
 [Event "2nd Hand Defense: Trump in if partner is void in suit and trump"]
+[Dealer "N"]
 [Deal "N:Q.JT98.J432.T432 T98.432.KQ765.98 - -"]
 [Contract "2C"]
 [Play "N"]
@@ -198,6 +217,7 @@ C3 -  -  S3
 % take it.
 
 [Event "2nd Hand Defense: Take the setting trick"]
+[Dealer "N"]
 [Deal "N:65.K65.AJ32.T532 - - JT98.987.987.A87"]
 [Contract "7NT"]
 [Play "S"]
@@ -210,6 +230,7 @@ CK CA C2 C4
 % try to win tricks quickly
 
 [Event "2nd Hand Defense: Win tricks quickly if dummy has long, good side suit"]
+[Dealer "N"]
 [Deal "N:654.AQ.J432.T532 QJT.K9.AKQ87.987 - -"]
 [Contract "2S"]
 [Play "N"]
@@ -219,6 +240,7 @@ HA -  -  H5
 % If an honor is led, cover with an honor (so if they lead the J, cover with the Q)
 
 [Event "2nd Hand Defense: Cover led honor"]
+[Dealer "N"]
 [Deal "N:Q65.JT985.J43.T4 AT9.432.KQ765.98 - -"]
 [Contract "3NT"]
 [Play "N"]
@@ -229,6 +251,7 @@ SQ -  -  SJ
 % (so don't cover J if dummy has AK1098)
 
 [Event "2nd Hand Defense: Don't cover honor if Dummy has missing cards"]
+[Dealer "N"]
 [Deal "N:Q65.JT985.J43.T4 AKT98.432.K65.98 - -"]
 [Contract "3NT"]
 [Play "N"]
@@ -238,6 +261,7 @@ S5 -  -  SJ
 % But do cover if dummy has AK102
 
 [Event "2nd Hand Defense: Cover led honor if Dummy has only some missing cards"]
+[Dealer "N"]
 [Deal "N:Q65.JT985.J43.T4 AKT2.432.K765.98 - -"]
 [Contract "3NT"]
 [Play "N"]
@@ -249,6 +273,7 @@ SQ -  -  SJ
 % In other words, from Qxx, do not cover J from dummy if dummy has J10x
 
 [Event "2nd Hand Defense: Don't cover dummy-led honor if dummy has touching honor"]
+[Dealer "N"]
 [Deal "N:Q65.JT985.J43.T4 - - JT2.Q432.K765.98"]
 [Contract "3NT"]
 [Play "S"]
@@ -258,6 +283,7 @@ H4 HQ H5 H3
 % But do cover if J is played and dummy has J32.
 
 [Event "2nd Hand Defense: Cover dummy-led honor if dummy lacks touching honor"]
+[Dealer "N"]
 [Deal "N:Q65.JT985.J43.T4 - - J32.Q432.K765.98"]
 [Contract "3NT"]
 [Play "S"]
@@ -268,6 +294,7 @@ H4 HQ H5 H3
 % So if J10x and you have KQ9, you'd cover the J with the Q and then the 10 with the K)
 
 [Event "2nd Hand Defense: Cover first honor if holding two honors higher than dummy"]
+[Dealer "N"]
 [Deal "N:KQ9.JT985.J43.94 - - JT2.Q432.K765.T8"]
 [Contract "3NT"]
 [Play "S"]
@@ -279,6 +306,7 @@ C2 CT C4 C3
 % Don't play below dummy if dummy has a singleton
 
 [Event "2nd Hand Defense: Play above visible singleton in dummy"]
+[Dealer "S"]
 [Deal "S:K98.KJT6.AK6532. - - A654.A753.87.853"]
 [Contract "3H"]
 [Play "E"]
@@ -287,6 +315,7 @@ C5 S9 C2 CA
 SA -  -  S2
 
 [Event "2nd Hand Defense: Off-suit boss is not sure trick if trump played"]
+[Dealer "E"]
 [Deal "E:KQ95.T82.JT97.QJ - - A732.Q543.KQ2.T7"]
 [Contract "3C"]
 [Auction "E"]
@@ -314,12 +343,14 @@ H5 -  -  CA
 % That means that if dummy has Qxx, and you play third after dummy plays a low card from KJx, you'd play J.
 
 [Event "3rd Hand Defense: Play as high as necessary"]
+[Dealer "N"]
 [Deal "N:KQ9.KJ5.J432.943 - - JT2.Q43.K765.T87"]
 [Contract "3NT"]
 [Play "S"]
 H2 H3 HJ -
 
 [Event "3rd Hand Defense: Play as high as necessary (RHO taking, dummy can't beat as LHO)"]
+[Dealer "E"]
 [Deal "E:Q42.K75.AK83.764 753.3.QJ642.QT52 - -"]
 [Contract "3NT"]
 [Play "E"]
@@ -331,6 +362,7 @@ HK -  H4 H8
 % take it.
 
 [Event "3rd Hand Defense: Take the setting trick"]
+[Dealer "N"]
 [Deal "N:65.K65.AJ32.T532 - - JT98.987.987.A87"]
 [Contract "7NT"]
 [Play "S"]
@@ -343,6 +375,7 @@ D4 D7 DA -
 % try to win tricks quickly
 
 [Event "3rd Hand Defense: Win tricks quickly if dummy has long, good side suit"]
+[Dealer "N"]
 [Deal "N:654.AQ.J432.T532 QJT.K9.AKQ87.987 - -"]
 [Contract "2S"]
 [Play "N"]
@@ -352,6 +385,7 @@ HA -  H3 H7
 % If you have touching honors, play the lower one
 
 [Event "3rd Hand Defense: Play lower of touching honors"]
+[Dealer "N"]
 [Deal "N:KQ9.KJT.J432.943 - - JT2.Q43.K765.T87"]
 [Contract "3NT"]
 [Play "S"]
@@ -361,6 +395,7 @@ H2 H3 HT -
 % * If dummy played J, we'd play Q
 
 [Event "3rd Hand Defense: Cover honor played by dummy (case 2)"]
+[Dealer "N"]
 [Deal "N:KQ9.KQT5.432.943 - - JT2.J43.K765.T87"]
 [Contract "3NT"]
 [Play "S"]
@@ -370,6 +405,7 @@ H2 HJ HQ -
 % * If dummy did not play J, we'd play T
 
 [Event "3rd Hand Defense: Play lower of touching honors (case 2)"]
+[Dealer "N"]
 [Deal "N:KQ9.KQT5.432.943 - - JT2.J43.K765.T87"]
 [Contract "3NT"]
 [Play "S"]
@@ -378,6 +414,7 @@ H2 H3 HT -
 % If partner is winning with an honor, play low
 
 [Event "3rd Hand Defense: Play low if partner is winning with an honor"]
+[Dealer "N"]
 [Deal "N:KQ9.JT2.J432.943 - - JT2.Q43.K765.T87"]
 [Contract "3NT"]
 [Play "S"]
@@ -387,6 +424,7 @@ HK H3 H2 -
 % General rule: we're trying to push declarer to have to play their higher cards to win the trick
 
 [Event "3rd Hand Defense: Push declarer to play higher cards"]
+[Dealer "N"]
 [Deal "N:K9.KQT5.J432.943 - - JT2.843.K765.T87"]
 [Contract "3NT"]
 [Play "S"]
@@ -395,12 +433,14 @@ H9 H3 HQ -
 % Third hand play rules: if the second card played will win the trick, play a higher card.
 
 [Event "3rd Hand Defense: Cover second card if it's winning"]
+[Dealer "N"]
 [Deal "N:K98.752.J432.943 - - JT2.864.K765.T87"]
 [Contract "3NT"]
 [Play "S"]
 H3 H4 H5 -
 
 [Event "3rd Hand Defense: Cover second card if it's winning (case 2)"]
+[Dealer "N"]
 [Deal "N:- - Q976.K62.AKQJ3.T AJT.AJ.T5.J86542"]
 [Contract "4S"]
 [Play "E"]
@@ -409,18 +449,21 @@ C7 CT CJ -
 % If the second card played will win the trick, trump in if possible.
 
 [Event "3rd Hand Defense: Trump in over second card if it's winning"]
+[Dealer "N"]
 [Deal "N:K987..J8432.9543 - - JT2.864.K765.T87"]
 [Contract "3S"]
 [Play "S"]
 H3 H4 S7 -
 
 [Event "3rd Hand Defense: Play an honor after dummy if noone's played an honor to the trick"]
+[Dealer "E"]
 [Deal "E:9643.Q5.9652.A98 - - KT82.74.KQJ4.743"]
 [Contract "4H"]
 [Play "W"]
 C5 C3 CA -
 
 [Event "3rd Hand Defense: Play low if we can't beat the card winning the trick"]
+[Dealer "W"]
 [Deal "W:AQT7.J.AKQT2.T64 - - 9542.KT42.95.K98"]
 [Contract "1NT"]
 [Play "S"]
@@ -428,6 +471,7 @@ H2 HJ HA H5
 C8 -  C2 CA
 
 [Event "3rd Hand Defense: Play minimum winner if dummy is next and void"]
+[Dealer "W"]
 [Deal "W:AQT7.J.AKQT2.T64 - - 9542.KT42.95.K98"]
 [Contract "1NT"]
 [Play "S"]

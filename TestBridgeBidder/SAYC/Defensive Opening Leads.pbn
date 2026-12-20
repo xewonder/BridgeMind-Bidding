@@ -1,10 +1,12 @@
 [Event "Opening Lead in NT with 3+ Card Sequence"]
+[Dealer "N"]
 [Deal "N:A65.JT985.J43.T4 - - -"]
 [Contract "3NT"]
 [Play "N"]
 HJ - - -
 
 [Event "Opening Lead in Declarer's 2nd Bid Suit"]
+[Dealer "W"]
 [Deal "W:- AKQ.65.J432.T532 - -"]
 [Contract "2H"]
 [Auction "W"]
@@ -14,36 +16,42 @@ HJ - - -
 H5 - - -
 
 [Event "Opening Lead in Suit with 3-Card Sequence with Ace"]
+[Dealer "N"]
 [Deal "N:65.AKQ.J432.T532 - - -"]
 [Contract "3S"]
 [Play "N"]
 HA - - -
 
 [Event "Opening Lead in Suit with Non-Trump Singleton"]
+[Dealer "N"]
 [Deal "N:5.KQ765.4.T76532 - - -"]
 [Contract "3S"]
 [Play "N"]
 D4 - - -
 
 [Event "Opening Lead in Suit skip AKQ Non-Trump Singleton"]
+[Dealer "N"]
 [Deal "N:5.Q765.K.Q765432 - - -"]
 [Contract "3S"]
 [Play "N"]
 C5 - - -
 
 [Event "Opening Lead in Suit with Top of Non-Doubleton Sequence"]
+[Dealer "W"]
 [Deal "W:5.JT765.KQ.T7653 - - -"]
 [Contract "3S"]
 [Play "W"]
 HJ - - -
 
 [Event "Opening Lead in Suit skip Non-Doubleton Sequence with Ace"]
+[Dealer "W"]
 [Deal "W:5.AJT76.KQ.T7653 - - -"]
 [Contract "3S"]
 [Play "W"]
 C5 - - -
 
 [Event "Opening Lead in Suit with 4th Best of Partner's Suit"]
+[Dealer "W"]
 [Deal "W:5.765.7654.J7654 - - -"]
 [Contract "4S"]
 [Auction "W"]
@@ -54,6 +62,7 @@ Pass
 D4 - - -
 
 [Event "Opening Lead in Suit ignore Partner's Suit if 1D"]
+[Dealer "E"]
 [Deal "E:- - 54.765.765.KQ543 -"]
 [Contract "4S"]
 [Auction "E"]
@@ -63,6 +72,7 @@ Pass
 CK - - -
 
 [Event "Opening Lead in Suit without Partner's Suit"]
+[Dealer "E"]
 [Deal "E:5432.7654..J7654 - - -"]
 [Contract "4S"]
 [Auction "E"]
