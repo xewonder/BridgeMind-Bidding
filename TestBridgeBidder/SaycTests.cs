@@ -104,5 +104,14 @@ namespace TestBridgeBidder
             // too strong for 2NT -> 2C (10+, forcing one round) remains the residual forcing call.
             Assert.AreEqual("2C", Bid("N:- - K32.43.K52.AQJ65 -", "1D Pass"));
         }
+
+        [TestMethod]
+        public void Sayc_StrongJumpShift_Over1D_NotStolenByResidual2C()
+        {
+            // Guard: the residual 2C (no 4-card major) must not steal a strong jump shift.  South: 19 HCP
+            // (KQ spades=5, A hearts=4, K diamonds=3, AQJ clubs=7), 6 good clubs, no 4-card major ->
+            // strong jump shift 3C (16+, good suit, game forcing), not the residual forcing 2C.
+            Assert.AreEqual("3C", Bid("N:- - KQ2.A3.K5.AQJ654 -", "1D Pass"));
+        }
     }
 }

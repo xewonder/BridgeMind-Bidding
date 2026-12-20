@@ -161,17 +161,21 @@ namespace BridgeBidding
                 Shows(Bid._4D, Points(Weak4Level), Shape(6)),
             });
             choices.AddRules(NoTrumpResponsesToMinor(Suit.Diamonds));
+            // Strong jump shifts (16+, a good 5+ card suit) are declared BEFORE the residual 2C:
+            // a strong hand with no 4-card major ALSO satisfies the 2C rule below, and must jump
+            // shift (the SAYC agreement) rather than be stolen by the residual forcing 2C.
+            choices.AddRules(StrongJumpShift(Suit.Diamonds));
             choices.AddRules(new CallFeature[]
             {
                 // SAYC: 2C is 10+, forcing ONE round (not game forcing).  It is the residual
                 // forcing response: no 4-card major (those responded above), no 5-card diamond
-                // support, and not a 6-12 notrump hand.  Properties and rule stay in the SAME
-                // AddRules: a properties-only call is dropped by CallGroup.
+                // support, not a 6-12 notrump hand, and not a strong jump shift (declared above).
+                // Properties and rule stay in the SAME AddRules: a properties-only call is dropped
+                // by CallGroup.
                 Properties(Bid._2C, OpenBid2.ResponderChangedSuits, forcing1Round: true,
                            announce: UserText.SaycTwoLevelNewSuit),
                 Shows(Bid._2C, Points(NewSuit2Level), LongestMajor(3)),
             });
-            choices.AddRules(StrongJumpShift(Suit.Diamonds));
             choices.AddRules(new CallFeature[] { Shows(Bid.Pass, Points(RespondPass)) });
             return choices;
         }
