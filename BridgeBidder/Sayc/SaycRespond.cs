@@ -24,6 +24,9 @@ namespace BridgeBidding
     ///     an invitational hand with a fit describes the fit immediately; there is no Jacoby 2NT
     ///     or Bergen raise to show it later.  Stronger hands (14+ dummy) still start with a new suit.
     ///   - Minor-suit raises count DUMMY points (like the major raises), not starting points.
+    ///   - Over 1D the response priority is: a 4-card major first (6+), then a diamond raise
+    ///     (5-card support, dummy points), then a notrump response (6-12, no 4-card major);
+    ///     the 10+ forcing 2C is the residual call and never steals one of those descriptions.
     ///
     /// ══ WHAT IS DELIBERATELY SHARED ═══════════════════════════════════════════════
     /// The one-level new-suit responses (6+, forcing one round), the limit raises (2M 6-10,
@@ -143,11 +146,12 @@ namespace BridgeBidding
             choices.AddRules(new CallFeature[]
             {
                 Properties(raises, OpenBid2.ResponderRaisedMinor, agreeTrump: true),
-                // SAYC: 2C is 10+, forcing ONE round (not game forcing).
-                Properties(Bid._2C, OpenBid2.ResponderChangedSuits, forcing1Round: true,
-                           announce: UserText.SaycTwoLevelNewSuit),
                 Properties(forcingBids, OpenBid2.ResponderChangedSuits, forcing1Round: true),
-                Shows(Bid._2C, Points(NewSuit2Level), LongestMajor(4)),
+                // SAYC response priority over 1D: a 4-card major comes FIRST (6+), then a
+                // diamond raise with 5-card support (dummy points), then a notrump response
+                // with 6-12 and no 4-card major.  The 2C forcing bid is declared LAST (below):
+                // it must not steal a major-suit response, a limit raise, or a balanced
+                // invitational 2NT from a hand that has a better descriptive call.
                 Shows(Bid._1H, Points(Respond1Level), Shape(4), Shape(Suit.Spades, 0, 4)),
                 Shows(Bid._1H, Points(Respond1Level), Shape(5, 10), LongerThan(Suit.Spades)),
                 Shows(Bid._1S, Points(Respond1Level), Shape(4, 10), LongerOrEqualTo(Suit.Hearts)),
@@ -157,6 +161,16 @@ namespace BridgeBidding
                 Shows(Bid._4D, Points(Weak4Level), Shape(6)),
             });
             choices.AddRules(NoTrumpResponsesToMinor(Suit.Diamonds));
+            choices.AddRules(new CallFeature[]
+            {
+                // SAYC: 2C is 10+, forcing ONE round (not game forcing).  It is the residual
+                // forcing response: no 4-card major (those responded above), no 5-card diamond
+                // support, and not a 6-12 notrump hand.  Properties and rule stay in the SAME
+                // AddRules: a properties-only call is dropped by CallGroup.
+                Properties(Bid._2C, OpenBid2.ResponderChangedSuits, forcing1Round: true,
+                           announce: UserText.SaycTwoLevelNewSuit),
+                Shows(Bid._2C, Points(NewSuit2Level), LongestMajor(3)),
+            });
             choices.AddRules(StrongJumpShift(Suit.Diamonds));
             choices.AddRules(new CallFeature[] { Shows(Bid.Pass, Points(RespondPass)) });
             return choices;
